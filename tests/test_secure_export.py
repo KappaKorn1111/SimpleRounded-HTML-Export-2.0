@@ -1,4 +1,9 @@
 import sys
+import subprocess
+import socket
+import time
+import statistics
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -30,7 +35,43 @@ class SecurityTests(unittest.TestCase):
         self.reject(f'<!DOCTYPE collections [<!ENTITY % x SYSTEM "{dtd.as_uri()}">%x;]><collections/>'.encode())
 
     def test_sec03(self):
-        self.reject(b'<!DOCTYPE collections SYSTEM "http://127.0.0.1:9/test"><collections/>')
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1",0))
+            listener.listen()
+            listener.settimeout(0.2)
+            port = listener.getsockname()[1]
+            self.reject(f'<!DOCTYPE collections SYSTEM "http://127.0.0.1:{port}/test"><collections/>'.encode())
+            with self.assertRaises(TimeoutError):
+                listener.accept()
+
+    def test_os_confinement(self):
+        inside = self.parent/"inside"
+        inside.mkdir()
+        outside = self.parent/"sentinel"
+        outside.write_text("unchanged")
+        (inside/"link").symlink_to(outside)
+        code = """from linux_confinement import confine_writes
+from pathlib import Path
+import sys
+root, outside = map(Path,sys.argv[1:])
+confine_writes(root)
+(root/'allowed').write_text('ok')
+for target in (outside, root/'link', root/'../escape'):
+    try:
+        target.write_text('bad')
+    except PermissionError:
+        continue
+    raise AssertionError('write escaped confinement')
+"""
+        import os
+        env = {**os.environ,"PYTHONPATH":str(baseline.ROOT/"scripts")}
+        subprocess.run([sys.executable,"-c",code,str(inside),str(outside)],env=env,check=True)
+        self.assertEqual(outside.read_text(),"unchanged")
+        self.assertFalse((self.parent/"escape").exists())
+
+    def test_limits(self):
+        self.reject(b" "*(16*1024*1024+1))
+        self.reject(b"<collections>"+b"<collection><fileName>x</fileName></collection>"*501+b"</collections>")
 
     def test_sec04(self):
         self.reject(self.xml.replace(b"<fileName>one</fileName>",b"<fileName>../escape</fileName>"))

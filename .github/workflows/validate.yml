@@ -2,7 +2,7 @@ name: Validate
 
 on:
   push:
-    branches: [modernization-v2, compatibility-baseline-import, phase-2-development-infrastructure]
+    branches: [modernization-v2, compatibility-baseline-import, phase-2-development-infrastructure, phase-03-xslt-modernization]
   pull_request:
     branches: [modernization-v2]
   workflow_dispatch:
@@ -22,7 +22,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y \
-            libxml2-utils xsltproc tidy python3-tinycss2
+            libxml2-utils xsltproc tidy python3-tinycss2 python3-lxml
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -43,6 +43,9 @@ jobs:
 
       - name: Validate original baseline, fixtures, and controlled security probes
         run: bash scripts/validate.sh
+
+      - name: Verify hardened standalone runtime
+        run: /usr/bin/python3 tests/test_secure_export.py
 
       - name: Prepare deterministic gallery for browser checks
         run: |

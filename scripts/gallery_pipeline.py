@@ -206,3 +206,25 @@ def produce_gallery(xml_data, quota_root, name, trusted_media_root, params=None)
     finally:
         if stage is not None and stage.exists():
             shutil.rmtree(stage)
+
+if __name__ == "__main__":
+    import argparse
+    from secure_export import DEFAULTS
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("xml", type=Path)
+    cli.add_argument("quota_mount", type=Path)
+    cli.add_argument("gallery_name")
+    cli.add_argument("trusted_media_root", type=Path)
+    cli.add_argument("--param", action="append", default=[],
+                     help="Existing KIPI parameter as KEY=VALUE; may be repeated")
+    args = cli.parse_args()
+    params = {}
+    for assignment in args.param:
+        key, separator, value = assignment.partition("=")
+        if separator != "=" or key not in DEFAULTS:
+            cli.error("Unknown or malformed parameter: " + assignment)
+        params[key] = value
+    with args.xml.open("rb") as source:
+        payload = source.read(16*1024*1024+1)
+    print(produce_gallery(payload, args.quota_mount, args.gallery_name,
+                          args.trusted_media_root, params))

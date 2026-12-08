@@ -1,0 +1,33 @@
+name: Validate
+
+on:
+  push:
+    branches: [modernization-v2]
+  pull_request:
+    branches: [modernization-v2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install system validation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            libxml2-utils xsltproc tidy python3-tinycss2
+
+      - name: Set up Node.js for conditional JavaScript linting
+        if: ${{ hashFiles('**/*.js', '**/*.mjs', '**/*.cjs') != '' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validate XML, XSLT, HTML, CSS, and JavaScript when present
+        run: ./scripts/validate.sh

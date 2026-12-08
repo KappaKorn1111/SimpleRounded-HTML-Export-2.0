@@ -82,13 +82,19 @@ def run_xslt(xml: Path, outdir: Path, *, params=None, nonet=True, timeout=30, li
             resource.setrlimit(resource.RLIMIT_CPU, (60, 60))
             resource.setrlimit(resource.RLIMIT_FSIZE, (64 * 1024 * 1024, 64 * 1024 * 1024))
             resource.setrlimit(resource.RLIMIT_AS, (512 * 1024 * 1024, 512 * 1024 * 1024))
+    memory_file = outdir.parent / f"{outdir.name}.rss"
+    timed_command = command
+    if limits:
+        timed_command = ["/usr/bin/time", "-f", "%M", "-o", str(memory_file), "--"] + command
     start = time.perf_counter()
     try:
-        result = subprocess.run(command, cwd=outdir, text=True, stdout=subprocess.PIPE,
+        result = subprocess.run(timed_command, cwd=outdir, text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, timeout=timeout, preexec_fn=set_limits if limits else None)
+        peak_rss = int(memory_file.read_text(encoding="utf-8").strip()) if memory_file.exists() and memory_file.read_text(encoding="utf-8").strip() else None
         return {
             "returncode": result.returncode,
             "seconds": round(time.perf_counter() - start, 5),
+            "peak_rss_kib": peak_rss,
             "stdout": result.stdout[-2000:],
             "stderr": result.stderr[-3000:],
             "timed_out": False,
@@ -160,10 +166,17 @@ def main():
         make_outdir(out, "local-xxe")
         result = run_xslt(xml, out, nonet=True)
         expanded = "LOCAL-GENERAL-ENTITY-CANARY-18b6" in generated_html_text(out)
+        local_novalid_out = work / "local-general-novalid-output"
+        make_outdir(local_novalid_out, "local-xxe")
+        local_novalid_result = run_xslt(xml, local_novalid_out, nonet=True, extra_args=("--novalid",))
+        local_novalid_expanded = "LOCAL-GENERAL-ENTITY-CANARY-18b6" in generated_html_text(local_novalid_out)
         report["probes"]["external_general_entity_local_file"] = {
             "status": "CONFIRMED" if expanded else "NOT_REPRODUCED",
             "xsltproc_nonet": result,
             "local_canary_expanded_into_output": expanded,
+            "novalid_result": local_novalid_result,
+            "novalid_suppressed_external_general_entity": not local_novalid_expanded,
+            "novalid_output_expanded_entity": local_novalid_expanded,
         }
         if expanded:
             report["confirmed_findings"].append({"id":"SEC-01","finding":"Local external general entity expansion (XXE)","severity":"High","mitigation_tested":"--nonet did not block local file entities","remediation_phase":8})
@@ -316,7 +329,8 @@ def main():
         url_values = [
             "javascript:alert(1)", "data:text/html,probe", "file:///tmp/sr-canary",
             "http://example.invalid/", "https://example.invalid/", "relative/home.html",
-            "http://[::1", " javascript:alert(2)"
+            "http://[::1", " javascript:alert(2)",
+            "JaVaScRiPt:alert(3)", "java%73cript:alert(4)", "jav%61script:alert(5)"
         ]
         url_results = []
         for idx, value in enumerate(url_values):
@@ -385,6 +399,8 @@ def main():
                 "result": stress_result,
                 "generated_html_files": len(generated_html),
                 "generated_file_count": sum(1 for p in stress_out.rglob("*") if p.is_file()),
+                "generated_html_bytes": sum(p.stat().st_size for p in generated_html),
+                "peak_rss_kib": stress_result.get("peak_rss_kib"),
                 "bounded_limits": {"cpu_seconds": 60, "address_space_bytes": 536870912, "single_file_bytes": 67108864, "wall_timeout_seconds": 120},
             })
         report["probes"]["resource_exhaustion_bounded_stress"] = {

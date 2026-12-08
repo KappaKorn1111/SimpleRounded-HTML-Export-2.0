@@ -41,12 +41,8 @@ jobs:
       - name: Inventory available digiKam and KIPI packages
         run: python3 tests/check_kipi_environment.py
 
-      - name: Probe archived digiKam 5.9.0 and KIPI runtime
-        continue-on-error: true
-        run: bash tests/legacy_kipi_probe.sh
 
-      - name: Execute legacy digiKam 5.9 HTML Gallery integration
-        continue-on-error: true
+      - name: Execute mandatory legacy digiKam 5.9 HTML Gallery integration
         run: bash tests/legacy_kipi_integration.sh
 
       - name: Validate original baseline, fixtures, and controlled security probes

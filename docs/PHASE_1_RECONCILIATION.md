@@ -24,7 +24,7 @@ The revision work is on `compatibility-baseline-import`, the head of PR #1. A se
 | JavaScript dependencies | Original JS inspected; Node syntax check configured | Partial | Browser execution and event-handler behavior |
 | Gallery output | Output names, files, links, media refs, and pagination asserted | Partial | Empty-gallery dangling link remains |
 | Compatibility | 50 synthetic transformations passed; no host runtime | Partial | Actual digiKam/KIPI integration fixture |
-| Security | Controlled XXE, path traversal, URL-scheme, overwrite, and metadata probes executed | Complete as baseline audit; findings confirmed | Remediation in appropriate later phase |
+| Security | Controlled XXE, path traversal, URL-scheme, overwrite, and metadata probes executed | Partial; confirmed findings, dependency scan/network/resource tests outstanding | Complete remaining checks and plan remediation |
 | Accessibility | Generated image alt attributes and contrast measured | Partial; contrast fails | Keyboard, screen-reader, browser and responsive tests |
 | Performance baseline | Five repetitions × ten checked-in scenarios, median wall time/RSS and output sizes recorded | Complete for synthetic baseline | Real-host and browser performance |
 | Regression tests | Ten checked-in XML fixtures and valid SVG asset; executable suite run | Partial; 5 empty-gallery assertions fail | Resolve or explicitly approve documented legacy behavior before gate |
@@ -65,6 +65,7 @@ Specific blockers:
 2. Actual digiKam/KIPI host integration is unavailable and not demonstrated.
 3. WCAG contrast fails at 2.145:1 for the tested URL/navigation color pair; manual browser/assistive-technology checks remain outstanding.
 4. Security probes confirm high-severity baseline risks requiring explicit remediation planning.
-5. The exact approved 12-prompt roadmap remains incomplete.
+5. External-network access, dependency vulnerability scanning, and resource-exhaustion testing remain outstanding.
+6. The exact approved 12-prompt roadmap remains incomplete.
 
 **Phase 2 is not authorized.** No Phase 2 infrastructure completion report is claimed. The original XSLT, KIPI metadata, CSS, and JavaScript application source were not modified.

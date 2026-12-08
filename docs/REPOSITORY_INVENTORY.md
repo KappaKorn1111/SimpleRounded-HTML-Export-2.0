@@ -34,7 +34,17 @@ The upstream `gh-pages` branch contains a generated sample gallery with `gallery
 - Draft PR #1 targets `modernization-v2`; it has not been merged.
 - Upstream repository history and branches were not modified.
 
-The imported source files retain their original content. The baseline import includes the source assets, GPL license, compatibility and benchmark documents, executable test harness, and synthetic fixture seed.
+The five imported compatibility-critical blobs were compared directly with upstream `master`; all five Git blob SHAs matched exactly:
+
+| File | Git blob SHA |
+|---|---|
+| `SimpleRounded/template.xsl` | `af9d2cb50aa9b9f0d77a297934cbd059d0c81d2a` |
+| `SimpleRounded/SimpleRounded.desktop` | `f0d29bd62768a085c85c11c43f0243378866d8a2` |
+| `SimpleRounded/niftyCorners.css` | `6570f60ee5e61f6fcee78df0dca39840e33a8444` |
+| `SimpleRounded/niftycube.js` | `5722ea0584ad3d023235a936899554d2b43e5eed` |
+| `LICENSE` | `9cecc1d4669ee8af2ca727a5d8cde10cd8b2d7cc` |
+
+The baseline import includes the source assets, GPL license, compatibility and benchmark documents, executable test harness, ten checked-in synthetic XML fixtures, and a valid SVG test media asset.
 
 ## Inspection boundary
 

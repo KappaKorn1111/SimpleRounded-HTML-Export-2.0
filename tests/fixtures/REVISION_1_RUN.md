@@ -1,0 +1,1 @@
+CI now executes five repetitions per synthetic scenario, validates generated page/resource paths, records resource metrics, and runs controlled path/URL/XXE/overwrite probes. Known baseline defects are reported and fail the required gate rather than being silently accepted.

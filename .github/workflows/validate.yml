@@ -104,6 +104,10 @@ jobs:
           sudo mount -t tmpfs -o "size=128m,nr_inodes=20000,uid=$UIDNUM,gid=$GIDNUM,mode=0700" tmpfs "$QUOTA"
           trap 'sudo umount "$QUOTA" 2>/dev/null || true' EXIT
           PYTHONPATH=scripts /usr/bin/python3 tests/phase3_benchmark.py "$QUOTA" "$PERSISTENT"
+          /usr/bin/python3 tests/prepare_browser_gallery.py "$PERSISTENT/sr-browser-perf-original"
+          PYTHONPATH=scripts /usr/bin/python3 tests/prepare_browser_perf_hardened.py "$QUOTA" "$PERSISTENT"
+          node tests/browser_performance.cjs             "$PERSISTENT/sr-browser-perf-original"             "$PERSISTENT/sr-browser-perf-hardened"             artifacts/browser-performance.json
+          /usr/bin/python3 tests/compute_improvement_score.py
 
       - name: Scan repository dependency manifests and files with Trivy
         uses: aquasecurity/trivy-action@v0.36.0

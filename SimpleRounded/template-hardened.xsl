@@ -308,19 +308,32 @@ listBackground - The Color of the Thumb list.
 	
 
 <!-- ############################ The Template to gererate every single image page. ############################ -->
-	<xsl:template name="imagePage">
-		<xsl:param name="iterator" /><!-- The psitoin to generate the navigation. -->
+	<xsl:template name="toCollectionRoot">
+      <xsl:param name="path" />
+      <xsl:choose>
+        <xsl:when test="starts-with($path, './')">
+          <xsl:call-template name="toCollectionRoot"><xsl:with-param name="path" select="substring-after($path, './')" /></xsl:call-template>
+        </xsl:when>
+        <xsl:when test="contains($path, '/')">
+          <xsl:text>../</xsl:text>
+          <xsl:call-template name="toCollectionRoot"><xsl:with-param name="path" select="substring-after($path, '/')" /></xsl:call-template>
+        </xsl:when>
+      </xsl:choose>
+    </xsl:template>
+    <xsl:template name="imagePage">
+		<xsl:param name="iterator" />
+        <xsl:variable name="deepPrefix"><xsl:call-template name="toCollectionRoot"><xsl:with-param name="path" select="full/@fileName" /></xsl:call-template></xsl:variable><!-- The psitoin to generate the navigation. -->
 		<html>
 			<!-- Include the headder information -->
 			<xsl:call-template name="head">
-				<xsl:with-param name="relPath" select="'../'" />
+				<xsl:with-param name="relPath" select="concat($deepPrefix, '../')" />
 			</xsl:call-template>
 			
 			<body id="imagePage">
 				<div class="round" id="content">
 					<div class="round" id="image">
 						<!-- Include the Image. -->
-						<img src="{full/@fileName}" width="{full/@width}" height="{full/@height}" alt="{full/description}"/>
+						<img src="{$deepPrefix}{full/@fileName}" width="{full/@width}" height="{full/@height}" alt="{full/description}"/>
 						<xsl:if test="description != ''"><!-- Check for original file -->
 							<p><!-- Add the comment. -->
 								<xsl:value-of select="description"/>
@@ -328,7 +341,7 @@ listBackground - The Color of the Thumb list.
 						</xsl:if>
 						<xsl:if test="original/@fileName != ''"><!-- Check for original file -->
 							<p>
-								<a href="{original/@fileName}"><xsl:value-of select="$i18nOriginalImage"/></a>
+								<a href="{$deepPrefix}{original/@fileName}"><xsl:value-of select="$i18nOriginalImage"/></a>
 								(<xsl:value-of select="original/@width"/>x<xsl:value-of select="original/@height"/>)
 							</p>
 						</xsl:if>
@@ -342,16 +355,16 @@ listBackground - The Color of the Thumb list.
 								</xsl:if>
 								<xsl:choose>
 									<xsl:when test="$numberOfCollections &gt; 1">
-											<a href="../index.html">
+											<a href="{$deepPrefix}../index.html">
 												<xsl:value-of select="$i18nCollectionList"/>
 											</a>
 											&#187;
-											<a href="index.html">
+											<a href="{$deepPrefix}index.html">
 												<xsl:value-of select="../name" />
 											</a>
 									</xsl:when>
 									<xsl:otherwise>
-											<a	href="../index.html">
+											<a	href="{$deepPrefix}../index.html">
 											<xsl:value-of select="../name"/>
 											</a>
 									</xsl:otherwise>
@@ -363,7 +376,7 @@ listBackground - The Color of the Thumb list.
 							<p>
 								<xsl:choose>
 									<xsl:when test="$iterator &gt; 1">
-											<a href="{preceding-sibling::image[position()=1]/full/@fileName}.html">
+											<a href="{$deepPrefix}{preceding-sibling::image[position()=1]/full/@fileName}.html">
 												<xsl:value-of select="$i18nPrevious" />
 											</a>
 									</xsl:when>
@@ -378,7 +391,7 @@ listBackground - The Color of the Thumb list.
 								&#160;
 								<xsl:choose>
 									<xsl:when test="$iterator &lt; count(../image)">
-											<a href="{following-sibling::image[position()=1]/full/@fileName}.html">
+											<a href="{$deepPrefix}{following-sibling::image[position()=1]/full/@fileName}.html">
 												<xsl:value-of select="$i18nNext"/>
 											</a>
 									</xsl:when>

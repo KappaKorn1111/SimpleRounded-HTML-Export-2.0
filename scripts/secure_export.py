@@ -1,5 +1,6 @@
 """Standalone export into a new private gallery directory; never use untrusted XSLT."""
 import argparse
+import base64
 import json
 import subprocess
 import sys
@@ -100,25 +101,17 @@ def export(data, parent, params=None):
     params = {**DEFAULTS, **(params or {})}
     if set(params) != set(DEFAULTS):
         raise ValueError("Unknown parameter")
-    root = parse(data)
-    validate(root, params)
-    if len(root.xpath('//image')) > 5000 or len(root.findall('collection')) > 500:
-        raise ValueError('Gallery size limit exceeded')
+    if len(data) > 16*1024*1024:
+        raise ValueError("XML size limit exceeded")
     out = Path(tempfile.mkdtemp(prefix="gallery-", dir=Path(parent).resolve(strict=True)))
     try:
         (out/"SimpleRounded").mkdir()
-        for c in root.findall("collection"):
-            base = out/c.findtext("fileName")
-            base.mkdir()
-            for image in c.findall("image"):
-                parts = path_parts(image.find("full").get("fileName"), nested=True)
-                (base.joinpath(*parts)).parent.mkdir(parents=True, exist_ok=True)
         for name in ("niftyCorners.css","niftycube.js"):
             shutil.copyfile(THEME/name,out/"SimpleRounded"/name)
-        payload = json.dumps({"xml": __import__("base64").b64encode(data).decode("ascii"), "params": params})
+        payload = json.dumps({"xml": base64.b64encode(data).decode("ascii"), "params": params})
         result = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--worker"],
                                 input=payload, text=True, cwd=out,
-                                capture_output=True, timeout=30)
+                                capture_output=True, timeout=30, close_fds=True)
         if result.returncode:
             raise RuntimeError("Restricted transformation failed: " + result.stderr[-2000:])
         if sum(p.stat().st_size for p in out.rglob("*") if p.is_file()) > 128*1024*1024:
@@ -132,15 +125,24 @@ def worker():
     resource.setrlimit(resource.RLIMIT_CPU, (20, 20))
     resource.setrlimit(resource.RLIMIT_AS, (512*1024*1024, 512*1024*1024))
     resource.setrlimit(resource.RLIMIT_FSIZE, (16*1024*1024, 16*1024*1024))
-    payload = json.load(sys.stdin)
-    root = parse(__import__("base64").b64decode(payload["xml"], validate=True))
-    validate(root, payload["params"])
     style = parse((THEME / "template-hardened.xsl").read_bytes())
+    from linux_confinement import confine_writes, deny_sockets
+    confine_writes(Path.cwd())
+    deny_sockets()
+    payload = json.load(sys.stdin)
+    root = parse(base64.b64decode(payload["xml"], validate=True))
+    validate(root, payload["params"])
+    if len(root.xpath("//image")) > 5000 or len(root.findall("collection")) > 500:
+        raise ValueError("Gallery size limit exceeded")
+    for c in root.findall("collection"):
+        base = Path(c.findtext("fileName"))
+        base.mkdir()
+        for image in c.findall("image"):
+            parts = path_parts(image.find("full").get("fileName"), nested=True)
+            base.joinpath(*parts).parent.mkdir(parents=True, exist_ok=True)
     transform = etree.XSLT(style, access_control=etree.XSLTAccessControl(
         read_file=False, read_network=False, write_network=False,
         write_file=True, create_dir=False))
-    from linux_confinement import confine_writes
-    confine_writes(Path.cwd())
     result = transform(root, **{k:etree.XSLT.strparam(v) for k,v in payload["params"].items()})
     with open("index.html","xb") as handle:
         handle.write(bytes(result))

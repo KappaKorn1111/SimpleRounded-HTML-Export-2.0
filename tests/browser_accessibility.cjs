@@ -12,7 +12,8 @@ async function main() {
     throw new Error("BROWSER_AUDIT_MODULES and a prepared gallery directory are required");
   }
   const { chromium } = require(path.join(modules, "playwright"));
-  const axePath = require.resolve("axe-core", { paths: [modules] });
+  const axePath = path.join(modules, "axe-core", "axe.js");
+  if (!fs.existsSync(axePath)) throw new Error("axe-core runtime not found: " + axePath);
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1024, height: 768 } });
   const page = await context.newPage();

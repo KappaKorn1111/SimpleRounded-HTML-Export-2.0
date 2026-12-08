@@ -336,13 +336,31 @@ def inspect_empty_gallery(outdir: Path, iteration: int) -> dict:
         for p in outdir.rglob("*")
         if p.is_file()
     }
+    unexpected_files = sorted(actual_files - expected_files)
+    unexpected_dangling = [href for href in dangling_links if href != "CollectionsPage2.html"]
+    if missing_thumbnails:
+        raise AssertionError(f"empty-gallery generated invalid thumbnail references: {missing_thumbnails}")
+    if unexpected_files:
+        raise AssertionError(f"empty-gallery generated unexpected output files: {unexpected_files}")
+    if unexpected_dangling:
+        raise AssertionError(f"empty-gallery generated unexpected dangling links: {unexpected_dangling}")
+    expected_contract_failures = []
+    if not empty_state:
+        expected_contract_failures.append("EMPTY_STATE_MISSING")
+    if "CollectionsPage2.html" in dangling_links:
+        expected_contract_failures.append("DANGLING_COLLECTIONSPAGE2_LINK")
     return {
         "iteration": iteration,
         "index_generated": True,
         "appropriate_empty_state_present": empty_state,
+        "empty_state_status": "PASS" if empty_state else "XFAIL_KNOWN_BASELINE_DEFECT",
         "dangling_navigation_links": dangling_links,
+        "dangling_navigation_status": "XFAIL_KNOWN_BASELINE_DEFECT" if "CollectionsPage2.html" in dangling_links else "PASS",
         "invalid_thumbnail_references": missing_thumbnails,
-        "unexpected_output_files": sorted(actual_files - expected_files),
+        "invalid_thumbnail_references_status": "PASS",
+        "unexpected_output_files": unexpected_files,
+        "unexpected_output_files_status": "PASS",
+        "expected_contract_failures": expected_contract_failures,
         "actual_output_files": sorted(actual_files),
     }
 
@@ -506,7 +524,10 @@ def main():
                         "broken_local_references": None,
                     }
                 if name == "empty-gallery":
-                    empty_gallery_runs.append(inspect_empty_gallery(outdir, iteration))
+                    empty_result = inspect_empty_gallery(outdir, iteration)
+                    empty_gallery_runs.append(empty_result)
+                    for contract_failure in empty_result["expected_contract_failures"]:
+                        print(f"XFAIL (documented upstream empty-gallery defect): run {iteration}: {contract_failure}")
                 metrics["seconds"] = elapsed
                 metrics["peak_rss_kib"] = peak_kib
                 runs.append(metrics)
@@ -562,6 +583,13 @@ def main():
                 "classification": "KNOWN_PRE_EXISTING_UPSTREAM_DEFECT",
                 "root_cause": "numberOfListPages is 0 for zero collections; collectionListPage renders pagination whenever numberOfListPages != 1, so it emits CollectionsPage2.html even though the recursive page-generation condition is false.",
                 "runs": empty_gallery_runs,
+                "regression_subchecks": {
+                    "index_generated": "PASS" if all(item["index_generated"] for item in empty_gallery_runs) else "FAIL",
+                    "appropriate_empty_state": "XFAIL_KNOWN_BASELINE_DEFECT" if all(not item["appropriate_empty_state_present"] for item in empty_gallery_runs) else "MIXED",
+                    "no_dangling_navigation": "XFAIL_KNOWN_BASELINE_DEFECT" if all("CollectionsPage2.html" in item["dangling_navigation_links"] for item in empty_gallery_runs) else "MIXED",
+                    "no_invalid_thumbnail_references": "PASS" if all(not item["invalid_thumbnail_references"] for item in empty_gallery_runs) else "FAIL",
+                    "no_unexpected_output_files": "PASS" if all(not item["unexpected_output_files"] for item in empty_gallery_runs) else "FAIL",
+                },
                 "all_indexes_generated": all(item["index_generated"] for item in empty_gallery_runs),
                 "empty_state_present_in_all_runs": all(item["appropriate_empty_state_present"] for item in empty_gallery_runs),
                 "dangling_navigation_present_in_all_runs": all("CollectionsPage2.html" in item["dangling_navigation_links"] for item in empty_gallery_runs),

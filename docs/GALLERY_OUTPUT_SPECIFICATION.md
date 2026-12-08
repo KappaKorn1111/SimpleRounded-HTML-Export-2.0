@@ -4,22 +4,28 @@ The original XSLT emits XHTML 1.0 Strict documents and a generated stylesheet.
 
 | Output | Path convention |
 |---|---|
-| Root page | `index.html` |
-| Collection overview | `{collection.fileName}/index.html` for multi-collection galleries |
-| Single-collection overview | root `index.html` |
-| Collection pagination | `{collection.fileName}PageN.html` |
-| Image page | `{collection.fileName}/{image.full.@fileName}.html` |
-| Generated CSS | `SimpleRounded/layout.css` |
-| Legacy CSS | `SimpleRounded/niftyCorners.css` |
-| Legacy JavaScript | `SimpleRounded/niftycube.js` |
-| Media | Paths supplied by `full/@fileName` and `thumbnail/@fileName` |
+| Root page | index.html |
+| Collection overview | {collection.fileName}/index.html for multi-collection galleries |
+| Single-collection overview | root index.html |
+| Collection pagination | {collection.fileName}PageN.html |
+| Image page | {collection.fileName}/{image.full.@fileName}.html |
+| Generated CSS | SimpleRounded/layout.css |
+| Legacy CSS | SimpleRounded/niftyCorners.css |
+| Legacy JavaScript | SimpleRounded/niftycube.js |
+| Media | Paths supplied by full/@fileName and thumbnail/@fileName |
 
-The historical sample also includes full-size images and `thumb_*` resources.
+The historical sample also includes full-size image and thumb_* media resources.
 
 ## Executed output checks
 
-The harness verified root pages, collection pages, image pages, pagination for a 76-image collection, CSS/JS references, local navigation references, thumbnail references, and relative `./` media paths. Output directories were created by the harness before the transformation.
+Ten synthetic input fixtures were each transformed five times. Assertions cover root pages, collection pages, image pages, 76-image pagination, CSS/JS references, local links, thumbnail references, generated XHTML/CSS parsing, metadata escaping and ./ relative media paths. The harness prepares output directories before transformation.
 
-**Confirmed empty-gallery defect:** when there are zero collections, the root page contains a `CollectionsPage2.html` link, but that file is not generated. Five repeated empty-gallery runs reproduced the dangling link.
+## Empty-gallery expected failure
 
-Nested media paths were not part of the final relative-path fixture; do not infer nested-path compatibility from the `./` test.
+The original empty-gallery input generates index.html, layout.css and the copied legacy static assets. The page contains no empty-state message and includes a dangling CollectionsPage2.html link. No invalid thumbnail links or unexpected files are produced. This is classified as five explicitly reported XFAILs, not a functional pass. See EMPTY_GALLERY_REGRESSION.md.
+
+## Known input shape boundary
+
+The historical upstream gh-pages/gallery.xml sample was inspected. Its image description element is a sibling of full, while the original stylesheet reads full/description for thumbnail alt. This is why the generated thumbnails have an empty alt value for the historical sample structure. The fixture suite intentionally preserves the historical exporter-shaped structure.
+
+Nested media paths beyond the tested ./ relative-path variant were not verified. Actual KIPI exporter XML and media copy behavior remain unverified.

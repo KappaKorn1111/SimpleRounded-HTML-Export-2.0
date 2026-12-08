@@ -17,6 +17,6 @@ Run the current validation harness from the repository root:
 bash scripts/validate.sh
 ```
 
-The harness generates synthetic fixtures in a temporary directory, executes the original XSLT, validates generated output references, captures repeated performance measurements, and runs controlled security probes. Synthetic fixtures are not actual digiKam/KIPI exports.
+The harness executes ten checked-in synthetic XML fixtures against the original stylesheet, validates generated output references, captures repeated performance measurements, and runs controlled security probes. Synthetic fixtures are not actual digiKam/KIPI exports.
 
 **Current gate:** Phase 1 remains NEEDS REVISION. The empty-gallery case emits a dangling pagination link; security and WCAG findings are documented. No Phase 2 work is authorized yet.

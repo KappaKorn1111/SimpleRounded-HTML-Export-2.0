@@ -15,7 +15,7 @@ Source: `SimpleRounded/SimpleRounded.desktop`.
 | `thumbBorderColor` | color | `#41696d` | — |
 | `urlColor` | color | `#519e64` | — |
 
-There are ten configuration declarations, not nine.
+There are ten configuration declarations, not nine. The executable test checks all ten identifiers, types, defaults, and the `thumbnailsPerPage` range.
 
 The XSLT also consumes four localization inputs:
 
@@ -28,4 +28,4 @@ These localization values are consumed by the stylesheet but are not declared as
 
 ## Verification boundary
 
-The test harness asserts the exact ten desktop-file identifiers and passes representative values to libxslt. The real digiKam/KIPI exporter was not available; host theme discovery, UI parameter defaults, parameter serialization, and localization injection remain unverified.
+The test harness passes representative values to libxslt and checks the desktop metadata defaults. The real digiKam/KIPI exporter was not available; host theme discovery, UI parameter defaults, parameter serialization, and localization injection remain unverified.

@@ -19,20 +19,20 @@ The revision work is on `compatibility-baseline-import`, the head of PR #1. A se
 |---|---|---|---|
 | Repository inventory | Upstream master file list and modernization branch tree inspected; see [inventory](REPOSITORY_INVENTORY.md) | Complete for remote tracked files | Inspect preview binaries visually if required |
 | XSLT architecture | Original XSLT 1.0 source inspected and executed with libxslt 1.1.39 | Complete for standalone baseline | Verify host-side parameter injection |
-| KIPI parameters | Ten desktop-file declarations asserted; values passed to xsltproc | Partial | Actual exporter defaults/injection require host |
+| KIPI parameters | Ten desktop-file identifiers, types, defaults, and range asserted; values passed to xsltproc | Partial | Actual exporter defaults/injection require host |
 | CSS dependencies | Original and generated CSS inspected; generated CSS parser passes | Partial | Browser visual validation |
 | JavaScript dependencies | Original JS inspected; Node syntax check configured | Partial | Browser execution and event-handler behavior |
 | Gallery output | Output names, files, links, media refs, and pagination asserted | Partial | Empty-gallery dangling link remains |
 | Compatibility | 50 synthetic transformations passed; no host runtime | Partial | Actual digiKam/KIPI integration fixture |
 | Security | Controlled XXE, path traversal, URL-scheme, overwrite, and metadata probes executed | Complete as baseline audit; findings confirmed | Remediation in appropriate later phase |
 | Accessibility | Generated image alt attributes and contrast measured | Partial; contrast fails | Keyboard, screen-reader, browser and responsive tests |
-| Performance baseline | Five repetitions × ten scenarios, median wall time/RSS and output sizes recorded | Complete for synthetic baseline | Real-host and browser performance |
-| Regression tests | Executable harness and synthetic fixture matrix checked in and run | Partial; 5 empty-gallery assertions fail | Resolve or explicitly approve documented legacy behavior before gate |
+| Performance baseline | Five repetitions × ten checked-in scenarios, median wall time/RSS and output sizes recorded | Complete for synthetic baseline | Real-host and browser performance |
+| Regression tests | Ten checked-in XML fixtures and valid SVG asset; executable suite run | Partial; 5 empty-gallery assertions fail | Resolve or explicitly approve documented legacy behavior before gate |
 | Release readiness | License preserved; no release build or host compatibility proof | Incomplete | Complete all gates and host verification |
 
 ## Executable verification
 
-Latest completed CI run: [48090556245](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48090556245), on commit `2924d6a2ccd9ea9f3a8f8af2266a3fc665606e24`. It completed with exit code 1 because required empty-gallery output assertions failed. It did **not** fail to launch the script. The workflow invokes `bash scripts/validate.sh`, resolving the earlier `Permission denied` launch failure.
+Latest completed CI run: [48091354404](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48091354404), on commit `acb3f04d5784c0f3d71d75239928182aff41deae`. It completed with exit code 1 because required empty-gallery output assertions failed. It did **not** fail to launch the script. The workflow invokes `bash scripts/validate.sh`, resolving the earlier `Permission denied` launch failure.
 
 Verified processor versions:
 
@@ -40,7 +40,7 @@ Verified processor versions:
 - libxslt 1.1.39
 - libexslt 0.8.21
 
-The independent EXSLT `exsl:document` probe passed. All 50 original-theme transformations completed successfully. Output assertions passed 45/50 runs; the five failures were all the empty-gallery dangling `CollectionsPage2.html` link. Generated XHTML and CSS parser checks passed. The baseline JSON report was uploaded as artifact ID `16178934910`.
+The independent EXSLT `exsl:document` probe passed. All 50 original-theme transformations completed successfully. Output assertions passed 45/50 runs; the five failures were all the empty-gallery dangling `CollectionsPage2.html` link. Generated XHTML and CSS parser checks passed. The baseline JSON report was uploaded as artifact ID `16182276397`.
 
 ## Security and accessibility findings
 
@@ -50,7 +50,7 @@ Generated image elements had alt attributes. The measured `urlColor` on `navigat
 
 ## Performance baseline
 
-Ten synthetic scenarios were executed five times each. Latest aggregate run median transformation time was 0.00451 seconds and median peak RSS was 7,606 KiB. Detailed per-fixture output metrics are in [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md). These measurements do not include browser rendering or real KIPI exports.
+Ten checked-in synthetic scenarios were executed five times each. Latest aggregate run median transformation time was 0.00452 seconds and median peak RSS was 7,600 KiB. Detailed per-fixture output metrics are in [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md). These measurements do not include browser rendering or real KIPI exports.
 
 ## Roadmap preservation
 

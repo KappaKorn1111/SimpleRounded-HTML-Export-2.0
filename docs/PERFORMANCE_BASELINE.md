@@ -7,19 +7,19 @@
 
 ## Latest aggregate run
 
-Run [48090556245](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48090556245), commit `2924d6a2ccd9ea9f3a8f8af2266a3fc665606e24`:
+Run [48091354404](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48091354404), commit `acb3f04d5784c0f3d71d75239928182aff41deae`:
 
 | Metric | Observed |
 |---|---:|
 | Transformation invocations | 50 / 50 successful |
 | Transformation success rate | 100% |
-| Overall median wall time | 0.00451 s |
-| Overall median peak RSS | 7,606 KiB |
+| Overall median wall time | 0.00452 s |
+| Overall median peak RSS | 7,600 KiB |
 | Output assertion result | 45 / 50 runs passed (90%) |
 | Output assertion failure | Empty gallery: dangling `CollectionsPage2.html` link |
 | Generated XHTML/CSS parser checks | No parse errors in generated outputs |
 
-The run uploaded baseline report artifact [16178934910](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48090556245/artifacts/16178934910).
+The run uploaded baseline report artifact [16182276397](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48091354404/artifacts/16182276397).
 
 ## Per-fixture output sizes
 

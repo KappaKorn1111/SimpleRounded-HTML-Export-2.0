@@ -38,6 +38,9 @@ jobs:
           command -v node
           command -v npm
 
+      - name: Inventory available digiKam and KIPI packages
+        run: python3 tests/check_kipi_environment.py
+
       - name: Validate original baseline, fixtures, and controlled security probes
         run: bash scripts/validate.sh
 

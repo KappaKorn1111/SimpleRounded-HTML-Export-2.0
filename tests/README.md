@@ -1,13 +1,15 @@
-# Regression test fixtures
+# Regression fixture policy
 
-Place anonymized, representative KIPI XML input documents here once obtained from the supported Digikam/KIPI host. Do not invent fixtures and describe them as captured host output.
+Fixtures must be actual KIPI HTML Export XML captured from a supported digiKam/KIPI host. Record digiKam, KIPI plugin, and libxslt versions with each fixture. Remove private image metadata and use redistributable media paths.
 
-Required cases before stylesheet modernization:
+Required coverage:
+- One collection with a small number of images.
+- One collection with images below, at, and above the `thumbnailsPerPage` boundary.
+- Multiple collections below and above the collection-list pagination boundary.
+- Optional/missing original-image metadata and empty descriptions.
+- Nested and relative media paths.
+- XML-special characters and non-ASCII collection/image names.
 
-- one collection with fewer images than the page limit;
-- one collection spanning multiple thumbnail pages;
-- multiple collections spanning collection-list pages;
-- first/last image navigation and optional original image metadata;
-- empty/missing descriptions and nested relative media paths.
+For every fixture, execute the original XSLT with the host parameter set. Compare the generated relative-path manifest and normalized assertions for filenames, image references, alt text, navigation, and pagination. Normalize only known serializer differences.
 
-For each real fixture, record the supported KIPI/libxslt version and expected output paths. Add automated comparisons of generated filenames, image references, collection links, and previous/next/page-number navigation. Until fixtures are committed, there are no transformation regression tests, and CI reports that limitation explicitly.
+Synthetic XML may be used for isolated unit tests, but it must be labeled synthetic and never presented as captured host output.

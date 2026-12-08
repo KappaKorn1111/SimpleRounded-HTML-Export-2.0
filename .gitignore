@@ -1,0 +1,9 @@
+# Generated gallery output
+index.html
+SimpleRounded/layout.css
+**/Page*.html
+**/*.html
+
+# Local benchmark outputs
+benchmark-results/
+perf/

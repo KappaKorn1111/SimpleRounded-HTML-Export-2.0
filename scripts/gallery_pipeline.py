@@ -49,19 +49,22 @@ def safe_output_files(stage):
     """Reject unexpected links and Unicode/case-insensitive name collisions."""
     seen = set()
     files = {}
+    directories = 0
     for path in stage.rglob("*"):
         if path.is_symlink():
             raise GalleryError("OUTPUT_INTEGRITY", "Output contains a symbolic link")
+        relative = path.relative_to(stage).as_posix()
+        key = normalized_key(relative)
+        if key in seen:
+            raise GalleryError("OUTPUT_COLLISION", "Normalized file or directory collision")
+        seen.add(key)
         if path.is_file():
-            relative = path.relative_to(stage).as_posix()
-            key = normalized_key(relative)
-            if key in seen:
-                raise GalleryError("OUTPUT_COLLISION", "Normalized destination collision")
-            seen.add(key)
             files[relative] = path
-        elif not path.is_dir():
+        elif path.is_dir():
+            directories += 1
+        else:
             raise GalleryError("OUTPUT_INTEGRITY", "Unexpected filesystem entry")
-    if len(files) + sum(p.is_dir() for p in stage.rglob("*")) > MAX_INODES:
+    if len(files) + directories > MAX_INODES:
         raise GalleryError("FILE_COUNT_LIMIT", "Excessive output files")
     return files
 

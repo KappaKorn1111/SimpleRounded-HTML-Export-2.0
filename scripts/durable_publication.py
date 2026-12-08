@@ -150,6 +150,9 @@ def _fsync_tree(stage):
         finally:
             os.close(fd)
 
+def _fsync_parent(parent_fd):
+    os.fsync(parent_fd)
+
 def publish_durable(source_gallery, persistent_parent, name):
     """Copy validated content, fsync it, then publish atomically without replacement."""
     source_fd = parent_fd = None
@@ -223,7 +226,7 @@ def publish_durable(source_gallery, persistent_parent, name):
         published = parent_display / name
         stage = None
         try:
-            os.fsync(parent_fd)
+            _fsync_parent(parent_fd)
         except OSError as exc:
             raise DurablePublicationError(
                 "PUBLISHED_DURABILITY_UNCERTAIN",

@@ -1,10 +1,6 @@
-# Performance benchmark protocol
+# Performance benchmark protocol and baseline
 
 Compare the untouched upstream XSLT baseline with the candidate using identical fixtures, processor builds, runner images, invocation parameters, and browser versions.
-
-## Measurements
-
-Record wall-clock transformation duration (warm and cold runs), peak resident memory, total generated HTML/CSS bytes, generated file count, output-path manifest, browser rendering duration, and functional success/regression counts.
 
 ## Fixed weighted score
 
@@ -16,6 +12,12 @@ Record wall-clock transformation duration (warm and cold runs), peak resident me
 | Browser rendering performance | 20% |
 | Reliability / regression rate | 20% |
 
-Publish raw baseline and candidate values, sample counts, runner and tool versions, metric normalization, and the aggregate formula. For resource metrics, lower is better; reliability is the share of fixture runs with all required output assertions passing. Missing outputs or failed compatibility assertions block release regardless of aggregate score.
+The 58% objective means at least 1.58× baseline weighted engineering score under the predeclared formula. It is not a claim that one metric improves by 58%.
 
-The 58% objective means at least 1.58× baseline weighted engineering score under the predeclared scoring formula. It is not a claim that one metric improves by 58%. Do not claim achievement until measurements have actually been run.
+## Executed original baseline
+
+Ten synthetic scenarios were run five times each on GitHub Actions Ubuntu 24.04 with `xsltproc` (libxslt 1.1.39, libxml 2.9.14, libexslt 0.8.21). Fifty transformations succeeded. Overall median wall time was 5.042 ms; overall median peak RSS was 7,614 KiB. Output assertions passed 45/50 runs due to the reproduced empty-gallery pagination link defect.
+
+Per-fixture HTML/CSS/JS sizes, file counts, and medians are recorded in [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md).
+
+Browser rendering and real-host KIPI performance were not measured. No 58% improvement claim is made.

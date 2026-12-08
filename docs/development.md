@@ -1,40 +1,45 @@
 # Development and validation
 
-This modernization branch keeps the original XSLT 1.0/KIPI interface as its compatibility target. The target repository currently contains only its initial `README.md`; the original theme files and representative KIPI XML fixtures have not yet been imported. Consequently, the current CI validates any source files added to the branch but does not claim that gallery transformations or output equivalence have been tested.
+## Toolchain
 
-## Required tools
+The GitHub Actions job uses Ubuntu 24.04 and installs:
 
-CI uses Ubuntu 24.04 and installs the following system packages:
+- `libxml2-utils` — `xmllint`
+- `xsltproc` — libxslt XSLT 1.0 processor with libexslt
+- `tidy` — generated XHTML well-formedness/error checks
+- `python3` — fixture generation, assertions, timing/report logic
+- `python3-tinycss2` — generated/source CSS syntax parsing
+- Node.js 22 — JavaScript syntax validation
 
-- `libxml2-utils` (`xmllint`) for XML well-formedness checks
-- `xsltproc` (libxslt) as the XSLT 1.0/EXSLT development processor
-- `tidy` for generated XHTML/HTML checks
-- `python3-tinycss2` for CSS syntax parsing
-- Node.js 22 and ESLint 9 only when JavaScript files are present
+No application runtime dependencies, package manager, backend, or service is introduced.
 
-For local development on Ubuntu 24.04, run:
+## Local setup (Ubuntu 24.04)
 
 ```sh
 sudo apt-get update
-sudo apt-get install --no-install-recommends libxml2-utils xsltproc tidy python3-tinycss2
-# Optional, only if editing JavaScript:
-sudo apt-get install nodejs npm
-./scripts/validate.sh
+sudo apt-get install --no-install-recommends \
+  libxml2-utils xsltproc tidy python3-tinycss2
+# Install Node.js 22 separately if it is not already available.
+bash scripts/validate.sh
 ```
 
-The repository intentionally has no Node package manifest or runtime JavaScript dependencies. Conditional ESLint invocation uses ESLint 9 through `npx`; use Node.js 22 as in CI.
+The CI workflow uses `actions/setup-node` with Node.js 22. The script is invoked explicitly through Bash; its Git mode is currently 100644, so do not invoke it as `./scripts/validate.sh`.
 
-## Checks
+## Validation behavior
 
-`./scripts/validate.sh`:
+`bash scripts/validate.sh` checks required tools, parses the original XSLT and fixture XML, runs `tests/run_baseline.py`, validates source CSS, and checks the legacy JavaScript syntax with Node. The Python harness:
 
-- checks XML and XSLT files for well-formed XML using `xmllint --nonet`;
-- checks available `.html`/`.htm` files using HTML Tidy's XML mode, suitable for the original XHTML output;
-- parses CSS with `tinycss2` and fails on CSS syntax errors;
-- runs ESLint for JavaScript files if any exist.
+1. verifies the KIPI desktop parameter identifiers;
+2. confirms the installed libxslt EXSLT `exsl:document` capability independently;
+3. generates ten synthetic input scenarios from the checked-in historical-schema seed;
+4. executes the untouched original stylesheet five times per scenario;
+5. verifies output pages, local references, generated XHTML/CSS, and image alt attributes;
+6. records median execution time, peak RSS, output sizes, and file counts;
+7. executes controlled XXE, path traversal, URL-scheme, and overwrite probes;
+8. writes `artifacts/baseline-report.json`.
 
-The script does not invoke XSLT transformations until compatible sample KIPI XML fixtures are checked in. Once fixtures are available, add explicit `xsltproc` runs with the original external KIPI parameters and verify generated page names, paths, navigation, and pagination. Avoid using `--nonet` for a transform if its runtime needs an external DTD; current checks only parse source files.
+The validation command intentionally exits nonzero when a required output assertion fails. A CI failure caused by a real baseline defect is not a successful test run and must not be relabeled as a pass.
 
-## Compatibility gate
+## Compatibility boundary
 
-Do not treat successful syntax validation as proof of KIPI compatibility. Before changing the transformation, import the original theme unchanged, identify the exact supported host/libxslt versions, and add fixtures covering single- and multi-collection galleries, pagination boundaries, missing optional image metadata, and relative paths. Preserve existing parameter identifiers and output directory/file conventions.
+The fixtures are synthetic and derived from the XML shape in upstream `gh-pages/gallery.xml`. They do not prove digiKam/KIPI host integration or validate host theme discovery/parameter injection. A real host fixture must include sanitized exporter XML and exact digiKam, KIPI plugin, and libxslt versions.

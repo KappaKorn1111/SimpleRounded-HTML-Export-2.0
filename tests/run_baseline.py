@@ -299,7 +299,7 @@ def security_probes(xsltproc, work):
     xxe_xml = work / "xxe.xml"
     xxe_xml.write_text(
         '<?xml version="1.0"?>\n'
-        f'<!DOCTYPE collections [<!ENTITY local SYSTEM "{canary.as_uri()}">]>\\n'
+        f'<!DOCTYPE collections [<!ENTITY local SYSTEM "{canary.as_uri()}"> ]>\n'
         '<collections><collection><name>&local;</name><fileName>xxe</fileName>'
         '<image><title>x.jpg</title><description>test</description>'
         '<full fileName="x.jpg" width="10" height="10"/>'

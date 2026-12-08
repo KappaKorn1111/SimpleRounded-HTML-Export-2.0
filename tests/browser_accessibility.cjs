@@ -122,27 +122,69 @@ async function main() {
   for (const width of viewports) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(indexUrl, { waitUntil: "load" });
-    const indexMetrics = await page.evaluate(() => ({
-      viewport: window.innerWidth,
-      document_scroll_width: document.documentElement.scrollWidth,
-      body_scroll_width: document.body.scrollWidth,
-      horizontal_overflow: document.documentElement.scrollWidth > window.innerWidth,
-      max_content_right_edge: Math.max(0, ...[...document.body.querySelectorAll("*")].map(e => e.getBoundingClientRect().right)),
-      images: [...document.images].map(i => ({ width: i.getBoundingClientRect().width, naturalWidth: i.naturalWidth }))
-    }));
+    const indexMetrics = await page.evaluate(() => {
+      const elements = [...document.body.querySelectorAll("*")];
+      const clipped = elements.filter(e => {
+        const style = getComputedStyle(e);
+        return ((style.overflowX === "hidden" || style.overflowX === "clip") && e.scrollWidth > e.clientWidth + 1) ||
+          ((style.overflowY === "hidden" || style.overflowY === "clip") && e.scrollHeight > e.clientHeight + 1);
+      }).map(e => ({
+        tag: e.tagName, id: e.id || null, className: String(e.className || ""),
+        clientWidth: e.clientWidth, scrollWidth: e.scrollWidth,
+        clientHeight: e.clientHeight, scrollHeight: e.scrollHeight,
+        overflowX: getComputedStyle(e).overflowX, overflowY: getComputedStyle(e).overflowY
+      }));
+      return {
+        viewport: window.innerWidth,
+        viewport_height: window.innerHeight,
+        document_scroll_width: document.documentElement.scrollWidth,
+        body_scroll_width: document.body.scrollWidth,
+        horizontal_overflow: document.documentElement.scrollWidth > window.innerWidth,
+        vertical_overflow: document.documentElement.scrollHeight > window.innerHeight,
+        max_content_right_edge: Math.max(0, ...elements.map(e => e.getBoundingClientRect().right)),
+        clipped_elements: clipped,
+        text_samples: [...document.querySelectorAll("h1,h2,h3,p,a,li,figcaption")].slice(0, 30).map(e => ({
+          tag: e.tagName, text: (e.innerText || "").trim().slice(0, 120),
+          fontSize: getComputedStyle(e).fontSize, lineHeight: getComputedStyle(e).lineHeight,
+          color: getComputedStyle(e).color, backgroundColor: getComputedStyle(e).backgroundColor
+        })),
+        images: [...document.images].map(i => ({ width: i.getBoundingClientRect().width, naturalWidth: i.naturalWidth }))
+      };
+    });
     await page.goto(detailUrl, { waitUntil: "load" });
-    const detailMetrics = await page.evaluate(() => ({
-      viewport: window.innerWidth,
-      document_scroll_width: document.documentElement.scrollWidth,
-      body_scroll_width: document.body.scrollWidth,
-      horizontal_overflow: document.documentElement.scrollWidth > window.innerWidth,
-      max_content_right_edge: Math.max(0, ...[...document.body.querySelectorAll("*")].map(e => e.getBoundingClientRect().right)),
-      images: [...document.images].map(i => ({
-        width: i.getBoundingClientRect().width,
-        naturalWidth: i.naturalWidth,
-        rendered_height: i.getBoundingClientRect().height
-      }))
-    }));
+    const detailMetrics = await page.evaluate(() => {
+      const elements = [...document.body.querySelectorAll("*")];
+      const clipped = elements.filter(e => {
+        const style = getComputedStyle(e);
+        return ((style.overflowX === "hidden" || style.overflowX === "clip") && e.scrollWidth > e.clientWidth + 1) ||
+          ((style.overflowY === "hidden" || style.overflowY === "clip") && e.scrollHeight > e.clientHeight + 1);
+      }).map(e => ({
+        tag: e.tagName, id: e.id || null, className: String(e.className || ""),
+        clientWidth: e.clientWidth, scrollWidth: e.scrollWidth,
+        clientHeight: e.clientHeight, scrollHeight: e.scrollHeight,
+        overflowX: getComputedStyle(e).overflowX, overflowY: getComputedStyle(e).overflowY
+      }));
+      return {
+        viewport: window.innerWidth,
+        viewport_height: window.innerHeight,
+        document_scroll_width: document.documentElement.scrollWidth,
+        body_scroll_width: document.body.scrollWidth,
+        horizontal_overflow: document.documentElement.scrollWidth > window.innerWidth,
+        vertical_overflow: document.documentElement.scrollHeight > window.innerHeight,
+        max_content_right_edge: Math.max(0, ...elements.map(e => e.getBoundingClientRect().right)),
+        clipped_elements: clipped,
+        text_samples: [...document.querySelectorAll("h1,h2,h3,p,a,li,figcaption")].slice(0, 30).map(e => ({
+          tag: e.tagName, text: (e.innerText || "").trim().slice(0, 120),
+          fontSize: getComputedStyle(e).fontSize, lineHeight: getComputedStyle(e).lineHeight,
+          color: getComputedStyle(e).color, backgroundColor: getComputedStyle(e).backgroundColor
+        })),
+        images: [...document.images].map(i => ({
+          width: i.getBoundingClientRect().width,
+          naturalWidth: i.naturalWidth,
+          rendered_height: i.getBoundingClientRect().height
+        }))
+      };
+    });
     results.viewport_results.push({ width, index: indexMetrics, detail: detailMetrics });
     if (width === 320) {
       await page.screenshot({ path: path.resolve("artifacts/accessibility-detail-320.png"), fullPage: true });

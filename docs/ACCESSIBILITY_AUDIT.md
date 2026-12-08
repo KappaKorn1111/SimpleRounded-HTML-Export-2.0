@@ -1,7 +1,7 @@
 # Accessibility audit — original generated gallery
 
 **Scope:** baseline audit only; no theme/XSLT remediation performed.  
-**Final browser evidence:** GitHub Actions run 48111184110, artifact ID 16189638185.  
+**Final browser evidence:** GitHub Actions run 48114680108, artifact ID 16192727221.  
 **Fixture:** four-image synthetic gallery shaped from historical upstream gh-pages/gallery.xml; original unmodified XSLT.  
 **Toolchain:** Playwright 1.65.2, axe-core 4.14.1, Chromium headless, Ubuntu 24.04.
 
@@ -28,9 +28,13 @@
 | Shift+Tab | PASS | Reverse traversal reached the preceding link |
 | Enter activation | PASS | Initial focused image link navigated to album/image-001.svg.html |
 | Keyboard trap | Not observed | All five links could be traversed |
-| Previous/next navigation loop | Partially tested | Detail page audit ran; no full multi-page/manual navigation sequence was performed |
+| Previous/next navigation activation | PASS for tested pair | Enter on Next moved image 1 to image 2; Enter on Previous returned image 2 to image 1 |
 | Native back/forward navigation | Not separately tested | Not claimed |
 | Screen-reader interaction | BLOCKED / not executed | No human-operated NVDA, JAWS or VoiceOver in headless runner |
+
+The final browser run also verified that all five index links were reachable by Tab, Shift+Tab returned focus to the preceding link, Enter activated the first thumbnail, and Enter activated Next/Previous between the first two image pages. No keyboard trap was observed. These are automated browser-input checks, not a human assistive-technology evaluation.
+
+Playwright exercised pointer hover and focus on the index navigation and detail-page Next link. The detail Next link retained foreground rgb(81,158,100) in hover and focus; focus used Chromium's visible outline auto/1px in rgb(16,16,16). The focus indicator was visible, but the foreground link contrast remained insufficient in those states.
 
 Historical source explains the empty alternatives: in upstream gh-pages/gallery.xml, description is a sibling of full, while the XSLT reads full/description when constructing thumbnail alt. The produced alt value is empty for the tested exporter-shaped structure. An empty alt attribute is not a meaningful text alternative and leaves the linked thumbnail without a discernible name.
 

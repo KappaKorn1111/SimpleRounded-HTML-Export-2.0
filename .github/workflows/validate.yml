@@ -13,7 +13,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -36,15 +36,39 @@ jobs:
           command -v tidy
           command -v python3
           command -v node
+          command -v npm
 
-      - name: Validate original baseline and fixtures
+      - name: Validate original baseline, fixtures, and controlled security probes
         run: bash scripts/validate.sh
 
-      - name: Upload baseline report when produced
+      - name: Prepare deterministic gallery for browser checks
+        run: |
+          mkdir -p artifacts
+          python3 tests/prepare_browser_gallery.py "$RUNNER_TEMP/sr-browser-gallery"
+
+      - name: Install pinned browser accessibility test dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/sr-browser-audit" artifacts
+          printf '%s\n' '{"private":true,"dependencies":{"playwright":"1.65.2","axe-core":"4.14.1"}}' \
+            > "$RUNNER_TEMP/sr-browser-audit/package.json"
+          npm install --prefix "$RUNNER_TEMP/sr-browser-audit" --package-lock-only --ignore-scripts
+          npm ci --prefix "$RUNNER_TEMP/sr-browser-audit" --ignore-scripts
+          npm audit --prefix "$RUNNER_TEMP/sr-browser-audit" --json > artifacts/browser-test-dependency-audit.json || true
+          echo "BROWSER_AUDIT_MODULES=$RUNNER_TEMP/sr-browser-audit/node_modules" >> "$GITHUB_ENV"
+
+      - name: Install Chromium for headless accessibility verification
+        run: "$RUNNER_TEMP/sr-browser-audit/node_modules/.bin/playwright install --with-deps chromium"
+
+      - name: Run responsive, keyboard, semantic, and axe accessibility checks
+        run: node tests/browser_accessibility.cjs "$RUNNER_TEMP/sr-browser-gallery" artifacts/accessibility-browser-report.json
+
+      - name: Upload Phase 1 test evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phase-1-baseline-report
-          path: artifacts/baseline-report.json
+          name: phase-1-revision-2-evidence
+          path: |
+            artifacts/*.json
+            artifacts/*.png
           if-no-files-found: warn
           retention-days: 30

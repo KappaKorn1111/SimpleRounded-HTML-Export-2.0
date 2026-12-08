@@ -63,7 +63,16 @@ class SecurityTests(unittest.TestCase):
             with self.subTest(name=name):
                 data = (baseline.ROOT/"tests/fixtures/xml"/(name+".xml")).read_bytes()
                 out = export(data,self.parent,baseline.PARAMS)
-                baseline.prepare_output(out,definitions)
+                for _, slug, count, options in definitions:
+                    if options.get("missing_media"):
+                        continue
+                    for index in range(1, count+1):
+                        _, refs = baseline.make_image(index, **options)
+                        for ref in refs:
+                            target = out / slug / ref
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            with target.open("xb") as handle:
+                                handle.write(baseline.IMAGE_FIXTURE.read_bytes())
                 if name=="empty-gallery":
                     result = baseline.inspect_empty_gallery(out,1)
                     self.assertEqual(result["dangling_navigation_links"],["CollectionsPage2.html"])

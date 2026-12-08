@@ -62,7 +62,8 @@ def time_command(command,cwd=None):
         raw=metric.read_text().strip().split()
         return {
             "returncode":p.returncode,
-            "wall_seconds":float(raw[0]) if raw else elapsed,
+            "wall_seconds":elapsed,
+            "gnu_time_wall_seconds":float(raw[0]) if raw else None,
             "peak_rss_kib":int(raw[1]) if len(raw)>1 else None,
             "stderr":p.stderr[-1000:]
         }

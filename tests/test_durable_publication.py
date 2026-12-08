@@ -120,11 +120,9 @@ class DurablePublicationTests(unittest.TestCase):
 
     def test_quota_policy_violation(self):
         source = self.source("source-quota-policy")
-        manifest = json.loads((source/"gallery-manifest.json").read_text())
-        manifest["files"][0]["bytes"] = 128*1024*1024
-        (source/"gallery-manifest.json").write_text(json.dumps(manifest))
-        with self.assertRaises(DurablePublicationError) as error:
-            publish_durable(source, PERSISTENT, "durable-quota-policy")
+        with mock.patch("durable_publication.MAX_BYTES", 1):
+            with self.assertRaises(DurablePublicationError) as error:
+                publish_durable(source, PERSISTENT, "durable-quota-policy")
         self.assertEqual(error.exception.code, "STORAGE_QUOTA")
         self.assertFalse((PERSISTENT/"durable-quota-policy").exists())
 
@@ -146,7 +144,7 @@ class DurablePublicationTests(unittest.TestCase):
 
     def test_publication_failure_cleanup(self):
         source = self.source("source-publish-failure")
-        with mock.patch("durable_publication.publish_noreplace",
+        with mock.patch("durable_publication._publish_noreplace_at",
                         side_effect=StorageError("PUBLICATION_FAILURE","injected")):
             with self.assertRaises(StorageError) as error:
                 publish_durable(source, PERSISTENT, "durable-publish-failure")
@@ -177,8 +175,9 @@ class DurablePublicationTests(unittest.TestCase):
     def test_intermediate_source_symlink_rejected(self):
         source = self.source("source-dir-symlink")
         album = source/"album"
-        outside = Path(self.tmp.name)/"outside-album"
+        outside = source.parent/(source.name+"-outside-album")
         album.rename(outside)
+        self.created.append(outside)
         album.symlink_to(outside, target_is_directory=True)
         with self.assertRaises(DurablePublicationError) as error:
             publish_durable(source, PERSISTENT, "durable-dir-symlink")

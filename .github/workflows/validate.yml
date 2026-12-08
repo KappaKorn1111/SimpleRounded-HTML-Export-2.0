@@ -2,7 +2,7 @@ name: Validate
 
 on:
   push:
-    branches: [modernization-v2, compatibility-baseline-import]
+    branches: [modernization-v2, compatibility-baseline-import, phase-2-development-infrastructure]
   pull_request:
     branches: [modernization-v2]
   workflow_dispatch:

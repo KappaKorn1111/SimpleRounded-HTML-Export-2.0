@@ -145,6 +145,18 @@ def worker():
     if len(root.xpath("//image")) > 5000 or len(root.findall("collection")) > 500:
         raise ExportError("GALLERY_LIMIT", "Gallery size limit exceeded")
     validate(root, payload["params"])
+    media = []
+    for c in root.findall("collection"):
+        slug = c.findtext("fileName")
+        for image in c.findall("image"):
+            for tag in ("full", "thumbnail", "original"):
+                node = image.find(tag)
+                if node is not None and node.get("fileName"):
+                    rel = "/".join(path_parts(node.get("fileName"), nested=True))
+                    media.append(slug + "/" + rel)
+    # A private control file consumed by the trusted parent after worker exit.
+    with open(".sr-media.json", "x", encoding="utf-8") as manifest:
+        json.dump({"version": 1, "media": sorted(set(media))}, manifest)
     for c in root.findall("collection"):
         base = Path(c.findtext("fileName"))
         base.mkdir()

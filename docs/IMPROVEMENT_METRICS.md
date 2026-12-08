@@ -1,6 +1,8 @@
 # Improvement measurement methodology
 
-The agreed aggregate score weights remain:
+## Agreed aggregate objective
+
+The target remains at least a 1.58× weighted engineering score relative to the original baseline (a 58% improvement). It is an objective, not an observed achievement.
 
 | Metric | Weight |
 |---|---:|
@@ -10,17 +12,25 @@ The agreed aggregate score weights remain:
 | Browser rendering performance | 20% |
 | Reliability / regression rate | 20% |
 
-The objective is at least a 1.58× weighted engineering score relative to the original baseline (the agreed 58% improvement target). Lower resource consumption is better; reliability is measured by the proportion of fixture runs that satisfy all required output assertions.
+Lower resource consumption is better. Reliability is measured by the proportion of fixture runs meeting the required output assertions. A known, explicitly expected baseline failure remains visible and must not be relabeled as a pass.
 
 ## Baseline evidence
 
-The original stylesheet has 50/50 successful transformation invocations across ten synthetic fixtures and five repetitions. Output assertions passed 45/50 runs because the empty-gallery fixture generated a dangling pagination link. Overall median transformation time was 5.042 ms and median peak RSS was 7,614 KiB on the documented runner/toolchain.
+The original, unmodified stylesheet completed 50/50 transformation invocations over ten synthetic XML scenarios and five repetitions. Only 45/50 required output-assertion runs passed (90%); the other five are the exact empty-gallery dangling CollectionsPage2.html XFAILs.
 
-Browser rendering performance has no baseline measurement. Real KIPI fixture performance has no baseline measurement. The aggregate score therefore cannot yet be computed.
+The most recent downloaded pooled baseline sample (run 48111184110) measured:
+- Median wall time: 3.442 ms.
+- Median peak RSS: 7,768 KiB.
+- 45/50 output assertion passes, 5 XFAIL, 0 unexpected failures.
+- Browser accessibility results are available, but no browser-rendering timing baseline or real KIPI performance sample exists.
 
-## Rules
+A bounded security stress sample recorded 1,000 images in 0.216 s / 12,892 KiB and 5,000 images in 4.110 s / 34,452 KiB, on a hosted Ubuntu runner with resource limits. These stress values are not the 50-run benchmark and must not be mixed into its aggregate median.
 
-- Compare original and candidate using identical fixture inputs, processor versions, runner images, invocation parameters, and output assertions.
-- Publish raw values, medians, sample counts, tool versions, output manifests, and normalization formula.
-- A compatibility regression or failed required output assertion blocks release regardless of weighted score.
-- Do not claim 58% achievement until all five metrics are measurable and the predeclared aggregate formula is applied.
+## Measurement rules
+
+- Compare the unchanged original and modernization candidate using identical input fixtures, processor versions, runner image, invocation parameters, output manifests and assertion definitions.
+- Publish raw values, medians, sample counts, tool versions, file/output sizes, normalization method and uncertainty.
+- Keep transformation execution success separate from output-correctness success.
+- Browser performance requires a defined automated timing protocol on the same browser and runner.
+- The reliability score must account for known failures and unanticipated failures; any regression in required behavior blocks release regardless of the weighted score.
+- Do not claim the 58% target until all five metrics are measured and the predeclared aggregate formula produces at least 1.58×.

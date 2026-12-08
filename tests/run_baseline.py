@@ -208,10 +208,15 @@ def inspect_output(outdir: Path, definitions, expected):
 
     checked_pages = 0
     images_without_alt = 0
+    tidy_errors = []
     broken_local_references = []
     for page in [p for p in files if p.suffix.lower() in {".html", ".htm"}]:
         parser = DocumentParser()
         parser.feed(page.read_text(encoding="utf-8"))
+        tidy_result = subprocess.run(["tidy", "-quiet", "-errors", "-xml", str(page)],
+                                     text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if tidy_result.returncode >= 2:
+            tidy_errors.append({"page": str(page.relative_to(outdir)), "stderr": tidy_result.stderr.strip()})
         checked_pages += 1
         images_without_alt += parser.images_without_alt
         for value in parser.links + parser.resources:
@@ -220,6 +225,17 @@ def inspect_output(outdir: Path, definitions, expected):
                 relative = str(target.relative_to(outdir.resolve())) if target.is_relative_to(outdir.resolve()) else str(target)
                 if relative not in expected["missing_resources"]:
                     broken_local_references.append((str(page.relative_to(outdir)), value, relative))
+    css_text = (outdir / "SimpleRounded" / "layout.css").read_text(encoding="utf-8")
+    try:
+        import tinycss2
+    except ImportError as exc:
+        raise RuntimeError("python3-tinycss2 is required for generated CSS validation") from exc
+    css_tokens = tinycss2.parse_stylesheet(css_text, skip_whitespace=True, skip_comments=True)
+    css_errors = [token for token in css_tokens if token.type == "error"]
+    if css_errors:
+        raise AssertionError(f"generated CSS parse errors: {css_errors}")
+    if tidy_errors:
+        raise AssertionError(f"generated XHTML parse errors: {tidy_errors[:5]}")
     if broken_local_references:
         raise AssertionError(f"broken local references: {broken_local_references[:8]}")
     if images_without_alt:
@@ -232,6 +248,8 @@ def inspect_output(outdir: Path, definitions, expected):
         "javascript_bytes": (outdir / "SimpleRounded" / "niftycube.js").stat().st_size,
         "checked_html_pages": checked_pages,
         "images_without_alt": images_without_alt,
+        "generated_css_parse_errors": 0,
+        "tidy_xhtml_errors": len(tidy_errors),
         "broken_local_references": 0,
     }
 

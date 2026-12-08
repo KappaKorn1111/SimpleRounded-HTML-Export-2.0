@@ -207,6 +207,40 @@ async function main() {
       tag: document.activeElement && document.activeElement.tagName
     }));
   }
+  // Capture generated text/background colors and keyboard focus state for relevant components.
+  results.interactive_styles = await page.evaluate(() => {
+    const selectors = ["body", "#content", ".thumb", ".thumb li", "#imageNavigationBox", "#imageNavigationBox a", ".thumb a"];
+    const values = {};
+    for (const selector of selectors) {
+      const element = document.querySelector(selector);
+      if (!element) { values[selector] = null; continue; }
+      const style = getComputedStyle(element);
+      values[selector] = {
+        color: style.color,
+        backgroundColor: style.backgroundColor,
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        outlineStyle: style.outlineStyle,
+        outlineWidth: style.outlineWidth,
+        borderColor: style.borderColor
+      };
+    }
+    const link = document.querySelector("#imageNavigationBox a");
+    if (link) {
+      link.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      const hover = getComputedStyle(link);
+      values.navigation_hover = { color: hover.color, backgroundColor: hover.backgroundColor };
+      link.focus();
+      const focus = getComputedStyle(link);
+      values.navigation_focus = {
+        color: focus.color, backgroundColor: focus.backgroundColor,
+        outlineStyle: focus.outlineStyle, outlineWidth: focus.outlineWidth,
+        outlineColor: focus.outlineColor
+      };
+    }
+    return values;
+  });
+
   results.keyboard = {
     anchors_in_document: totalAnchors,
     distinct_links_reached_by_tab: visitedHrefs.length,
@@ -245,6 +279,31 @@ async function main() {
     };
   }
 
+  // Exercise previous/next with keyboard Enter on the image-detail pages.
+  results.keyboard.detail_previous_next = {};
+  await page.goto(detailUrl, { waitUntil: "load" });
+  const nextLink = page.locator("#imageNavigationBox a").filter({ hasText: "Next" }).first();
+  if (await nextLink.count()) {
+    await nextLink.focus();
+    const nextWait = page.waitForURL(url => url.pathname.endsWith("/album/image-002.svg.html"), { timeout: 8000 }).then(() => true).catch(() => false);
+    await page.keyboard.press("Enter");
+    const nextActivated = await nextWait;
+    results.keyboard.detail_previous_next.next_activated_to_second_image = nextActivated;
+    results.keyboard.detail_previous_next.next_resulting_url = page.url();
+    const previousLink = page.locator("#imageNavigationBox a").filter({ hasText: "Previous" }).first();
+    if (await previousLink.count()) {
+      await previousLink.focus();
+      const previousWait = page.waitForURL(url => url.pathname.endsWith("/album/image-001.svg.html"), { timeout: 8000 }).then(() => true).catch(() => false);
+      await page.keyboard.press("Enter");
+      results.keyboard.detail_previous_next.previous_activated_to_first_image = await previousWait;
+      results.keyboard.detail_previous_next.previous_resulting_url = page.url();
+    } else {
+      results.keyboard.detail_previous_next.previous_link_present = false;
+    }
+  } else {
+    results.keyboard.detail_previous_next.next_link_present = false;
+  }
+
   results.runtime_errors = pageErrors;
   results.summary = {
     axe_violations: axeResults.violations.length,
@@ -252,6 +311,10 @@ async function main() {
     viewports_with_detail_horizontal_overflow: results.viewport_results.filter(v => v.detail.horizontal_overflow).map(v => v.width),
     all_keyboard_links_reachable: results.keyboard.all_links_reachable_by_tab,
     visible_focus_observed: results.keyboard.visible_focus_observed,
+    detail_next_previous_keyboard_tested: Boolean(
+      results.keyboard.detail_previous_next.next_activated_to_second_image &&
+      results.keyboard.detail_previous_next.previous_activated_to_first_image
+    ),
     actual_screen_reader_test: false
   };
   fs.mkdirSync(path.dirname(reportFile), { recursive: true });

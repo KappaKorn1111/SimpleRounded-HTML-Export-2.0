@@ -121,6 +121,9 @@ def export(data, parent, params=None):
                                 input=payload, text=True, cwd=out,
                                 capture_output=True, timeout=30, close_fds=True)
         if result.returncode:
+            disk = os.statvfs(out)
+            if disk.f_bavail == 0 or disk.f_favail == 0:
+                raise ExportError("STORAGE_QUOTA", "Worker exhausted hard storage or inode quota")
             if result.returncode == 42:
                 error = json.loads(result.stderr)
                 raise ExportError(error["code"], error["detail"])

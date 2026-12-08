@@ -264,6 +264,7 @@ class GalleryPipelineTests(unittest.TestCase):
         self.prepare(data)
         with self.assertRaises((ExportError,GalleryError)) as rejection:
             self.publish(data,"test-inode",quota=SMALL)
+        self.assertEqual(rejection.exception.code, "STORAGE_QUOTA")
         self.assertFalse((SMALL/"test-inode").exists())
         self.assertEqual(list(SMALL.glob("gallery-*")), [])
 

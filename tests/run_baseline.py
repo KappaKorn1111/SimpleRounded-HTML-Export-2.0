@@ -350,6 +350,7 @@ def main():
         samples_time, samples_memory = [], []
         successful_runs = 0
         failed_runs = []
+        assertion_failures = []
         for name, definitions in scenarios().items():
             xml = work / f"{name}.xml"
             expected = create_fixture(xml, definitions)
@@ -366,7 +367,21 @@ def main():
                                         "exit_code": result.returncode,
                                         "stderr": result.stderr.strip()})
                     raise RuntimeError(f"Original XSLT failed for {name} run {iteration}: {result.stderr.strip()}")
-                metrics = inspect_output(outdir, definitions, expected)
+                try:
+                    metrics = inspect_output(outdir, definitions, expected)
+                except AssertionError as exc:
+                    assertion_failures.append({"fixture": name, "iteration": iteration, "issue": str(exc)})
+                    print(f"FAIL: {name} run {iteration}: {exc}")
+                    generated = [p for p in outdir.rglob("*") if p.is_file()]
+                    metrics = {
+                        "generated_file_count": len(generated),
+                        "html_file_count": sum(p.suffix.lower() in {".html", ".htm"} for p in generated),
+                        "html_bytes": sum(p.stat().st_size for p in generated if p.suffix.lower() in {".html", ".htm"}),
+                        "generated_css_bytes": (outdir / "SimpleRounded" / "layout.css").stat().st_size if (outdir / "SimpleRounded" / "layout.css").exists() else 0,
+                        "javascript_bytes": (outdir / "SimpleRounded" / "niftycube.js").stat().st_size if (outdir / "SimpleRounded" / "niftycube.js").exists() else 0,
+                        "checked_html_pages": 0,
+                        "broken_local_references": None,
+                    }
                 metrics["seconds"] = elapsed
                 metrics["peak_rss_kib"] = peak_kib
                 runs.append(metrics)
@@ -412,6 +427,7 @@ def main():
             "repeats_per_fixture": REPEATS,
             "successful_transformations": successful_runs,
             "failed_transformations": failed_runs,
+            "output_assertion_failures": assertion_failures,
             "transformation_success_rate": successful_runs / (len(scenarios()) * REPEATS),
             "overall_median_seconds": statistics.median(samples_time),
             "overall_median_peak_rss_kib": statistics.median(samples_memory) if samples_memory else None,
@@ -441,9 +457,12 @@ def main():
         report_path.parent.mkdir(parents=True, exist_ok=True)
         report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(f"Report written: {report_path.relative_to(ROOT)}")
-        print(f"PASS: {successful_runs} original-theme transformations; "
+        print(f"TRANSFORMATIONS: {successful_runs} successful; "
               f"median {statistics.median(samples_time):.5f}s; "
               f"median peak RSS {statistics.median(samples_memory):.0f} KiB")
+        if assertion_failures or failed_runs:
+            raise SystemExit(f"BASELINE GATE FAILED: {len(assertion_failures)} output assertions; {len(failed_runs)} transformation failures")
+        print("PASS: all original-theme transformations and output assertions completed")
 
 if __name__ == "__main__":
     main()

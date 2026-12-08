@@ -179,11 +179,13 @@ def validate_gallery(stage):
         total += size
         metadata.append({"path": relative, "bytes": size,
                          "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
-    if total > MAX_BYTES:
+    manifest = {"schema": 1, "manifest": {"path": "gallery-manifest.json"}, "files": metadata}
+    manifest_bytes = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
+    if total + len(manifest_bytes) > MAX_BYTES:
         raise GalleryError("STORAGE_QUOTA", "Output exceeds aggregate policy")
-    (stage / "gallery-manifest.json").write_text(
-        json.dumps({"schema": 1, "files": metadata}, indent=2) + "\n",
-        encoding="utf-8")
+    if len(metadata) + 1 + sum(p.is_dir() for p in stage.rglob("*")) > MAX_INODES:
+        raise GalleryError("FILE_COUNT_LIMIT", "Output exceeds file-count policy")
+    (stage / "gallery-manifest.json").write_bytes(manifest_bytes)
     return metadata
 
 def produce_gallery(xml_data, quota_root, name, trusted_media_root, params=None):

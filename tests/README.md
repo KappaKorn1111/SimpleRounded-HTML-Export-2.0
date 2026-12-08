@@ -2,9 +2,9 @@
 
 ## Fixture provenance
 
-`fixtures/xml/base-gallery.xml` is synthetic. Its element and attribute structure is based on the upstream `gh-pages/gallery.xml` sample. It is not captured from digiKam/KIPI. `fixtures/manifest.json` records the ten generated scenarios.
+Ten XML scenarios are checked in under `tests/fixtures/xml/`. They are synthetic and follow the element/attribute shape observed in the upstream `gh-pages/gallery.xml` sample. They are not captured from digiKam/KIPI. `tests/fixtures/images/test-pattern.svg` is a valid synthetic media asset copied into isolated output roots. The missing-media fixture intentionally references absent resources.
 
-The runner derives these scenarios in a temporary directory:
+The checked-in scenarios cover:
 
 1. empty gallery;
 2. one image;
@@ -21,9 +21,9 @@ Each scenario executes five times against the original, unmodified `SimpleRounde
 
 ## Assertions
 
-The runner checks generated root and collection pages, image-page paths, pagination pages, CSS/JS references, image and thumbnail references, relative links, alt attributes, XHTML parsing, generated CSS parsing, metadata escaping, and output file counts. The empty-gallery scenario currently fails because the generated root page contains a link to nonexistent `CollectionsPage2.html`. This is recorded as a baseline defect and causes CI to fail.
+The runner checks generated root and collection pages, image-page paths, pagination pages, CSS/JS references, image and thumbnail references, relative links, alt attributes, generated XHTML/CSS parsing, metadata escaping, and controlled security probes. The empty-gallery scenario currently fails because the generated root page contains a link to nonexistent `CollectionsPage2.html`. This is recorded as a baseline defect and causes CI to fail.
 
-The missing-media fixture intentionally has absent image resources. The test checks that the exporter preserves the expected references; it does not treat the intentionally absent media files as a broken page-generation result.
+The missing-media fixture checks that the exporter preserves the expected references; it does not treat the intentionally absent media files as a broken page-generation result.
 
 ## Host compatibility
 

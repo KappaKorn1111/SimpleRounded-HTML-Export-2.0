@@ -62,6 +62,29 @@ jobs:
       - name: Run responsive, keyboard, semantic, and axe accessibility checks
         run: node tests/browser_accessibility.cjs "$RUNNER_TEMP/sr-browser-gallery" artifacts/accessibility-browser-report.json
 
+      - name: Scan repository dependency manifests and files with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          format: json
+          output: artifacts/trivy-filesystem-vulnerability-report.json
+          exit-code: '0'
+
+      - name: Scan Ubuntu runner OS packages with Trivy rootfs
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: rootfs
+          scan-ref: /
+          vuln-type: os
+          scanners: vuln
+          format: json
+          output: artifacts/trivy-ubuntu-rootfs-vulnerability-report.json
+          exit-code: '0'
+
       - name: Upload Phase 1 test evidence
         if: always()
         uses: actions/upload-artifact@v4

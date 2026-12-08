@@ -1,3 +1,7 @@
 # Phase 3 security architecture
 
 Parent: 108526b56ca6e2dd686ec101b969c7c7da841643. Original template remains immutable. The standalone candidate uses a deny resolver, DTD rejection and libxslt access controls. EXSLT file writes remain enabled; validated paths and a fresh private directory reduce exposure but do not constitute OS-level confinement. The caller-selected parent and installed theme are trusted. Media copying is outside the current runtime. The CLI must run in a single process; concurrent library use is unsupported. No resource-limit or host sandbox claim is made. Legacy KIPI still uses the original stylesheet and host parser; all eight findings remain open there. Do not use legacy export for untrusted inputs. Actual host integration remains blocked pending a verified legacy installation.
+
+## Revision 2
+
+Worker subprocess uses Linux Landlock ABI 3+ on x86_64/aarch64 (fail closed), RLIMIT_CPU 20s, RLIMIT_AS 512 MiB, RLIMIT_FSIZE 16 MiB and parent timeout 30s. Input 16 MiB, 5000 images, 500 collections; output acceptance limit 128 MiB checked after execution, not a hard quota. Parent parsing remains outside worker limits. Trusted parent and theme required. Media copying and nested detail links remain incomplete. Run 174 passed eight original security probes but failed all ten fixture assertions due to duplicate directory creation. Fix d134ccd; new isolation and network tests pending run 180. Legacy host remains OPEN.

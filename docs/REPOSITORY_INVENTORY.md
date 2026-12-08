@@ -53,6 +53,7 @@ No compatibility-critical original source file was modified.
 ## Revision 2 additions and updates
 
 New files:
+- tests/check_kipi_environment.py — records installed/available digiKam and KIPI packages; explicitly does not claim host integration.
 - tests/security_audit.py — controlled parser/EXSLT/URL/injection/overwrite/stress probes.
 - tests/prepare_browser_gallery.py — builds isolated synthetic gallery output for headless browser checks.
 - tests/browser_accessibility.cjs — Playwright/axe semantic, accessibility, keyboard and responsive inspection.

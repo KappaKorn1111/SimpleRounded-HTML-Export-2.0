@@ -25,7 +25,7 @@ def main():
     installed = {}
     candidates = {}
     for package in package_names:
-        installed[package] = capture(["dpkg-query", "-W", "-f=\${Status} \${Version}", package])
+        installed[package] = capture(["dpkg-query", "-W", "-f=" + "${Status} ${Version}", package])
         candidates[package] = capture(["apt-cache", "policy", package])
     search = capture(["apt-cache", "search", "kipi"])
     os_release = Path("/etc/os-release").read_text(encoding="utf-8") if Path("/etc/os-release").exists() else ""

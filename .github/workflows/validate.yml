@@ -45,6 +45,10 @@ jobs:
         continue-on-error: true
         run: bash tests/legacy_kipi_probe.sh
 
+      - name: Execute legacy digiKam 5.9 HTML Gallery integration
+        continue-on-error: true
+        run: bash tests/legacy_kipi_integration.sh
+
       - name: Validate original baseline, fixtures, and controlled security probes
         run: bash scripts/validate.sh
 

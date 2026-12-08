@@ -11,7 +11,7 @@ zypper --non-interactive rr -a >/dev/null 2>&1 || true
 zypper --non-interactive ar -G https://download.opensuse.org/distribution/leap/15.0/repo/oss/ leap15-oss
 zypper --non-interactive refresh
 zypper --non-interactive --no-gpg-checks install --no-recommends \
-  digikam kipi-plugins libxml2 libxslt1 xorg-x11-server dbus-1-x11 python3 >/tmp/install.log
+  digikam showfoto kipi-plugins libxml2 libxslt1 xorg-x11-server dbus-1-x11 python3 >/tmp/install.log
 {
   echo "{"
   echo "  \"distribution\": \"openSUSE Leap 15.0\","

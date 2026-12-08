@@ -348,13 +348,23 @@ def main():
         image_path_result = run_xslt(image_path_xml, image_path_out)
         image_path_escaped_file = image_path_escape_root / "image-filename-escape.html"
         index_html = (image_path_out / "index.html").read_text(encoding="utf-8", errors="replace")
+        image_filename_traversal_confirmed = image_path_escaped_file.is_file()
+        thumbnail_path_emitted = "../../outside/thumb-filename-escape.svg" in index_html
         report["probes"]["image_filename_path_traversal"] = {
-            "status": "CONFIRMED" if image_path_escaped_file.is_file() else "NOT_REPRODUCED",
+            "status": "CONFIRMED" if image_filename_traversal_confirmed else "NOT_REPRODUCED",
             "result": image_path_result,
-            "wrote_outside_gallery_root": image_path_escaped_file.is_file(),
+            "wrote_outside_gallery_root": image_filename_traversal_confirmed,
             "destination_within_disposable_test_root": image_path_escaped_file.is_relative_to(work),
-            "untrusted_thumbnail_reference_emitted": "../../outside/thumb-filename-escape.svg" in index_html,
+            "untrusted_thumbnail_reference_emitted": thumbnail_path_emitted,
         }
+        if image_filename_traversal_confirmed:
+            report["confirmed_findings"].append({
+                "id": "SEC-08",
+                "finding": "Image full filename controls EXSLT output path; thumbnail filename emits out-of-root resource reference",
+                "severity": "High",
+                "mitigation_tested": "--nowrite blocks stylesheet writes but also prevents required gallery outputs",
+                "remediation_phase": 8,
+            })
 
         # Unwritable output directory. Test as current runner identity, no real files.
         readonly_xml = work / "readonly.xml"

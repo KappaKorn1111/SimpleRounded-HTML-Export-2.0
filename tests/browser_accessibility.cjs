@@ -225,21 +225,25 @@ async function main() {
         borderColor: style.borderColor
       };
     }
-    const link = document.querySelector("#imageNavigationBox a");
-    if (link) {
-      link.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-      const hover = getComputedStyle(link);
-      values.navigation_hover = { color: hover.color, backgroundColor: hover.backgroundColor };
-      link.focus();
-      const focus = getComputedStyle(link);
-      values.navigation_focus = {
-        color: focus.color, backgroundColor: focus.backgroundColor,
-        outlineStyle: focus.outlineStyle, outlineWidth: focus.outlineWidth,
-        outlineColor: focus.outlineColor
-      };
-    }
     return values;
   });
+  const interactiveLink = page.locator("#imageNavigationBox a").first();
+  if (await interactiveLink.count()) {
+    await interactiveLink.hover();
+    results.interactive_styles.navigation_hover = await interactiveLink.evaluate(el => {
+      const style = getComputedStyle(el);
+      return { color: style.color, backgroundColor: style.backgroundColor };
+    });
+    await interactiveLink.focus();
+    results.interactive_styles.navigation_focus = await interactiveLink.evaluate(el => {
+      const style = getComputedStyle(el);
+      return {
+        color: style.color, backgroundColor: style.backgroundColor,
+        outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth,
+        outlineColor: style.outlineColor
+      };
+    });
+  }
 
   results.keyboard = {
     anchors_in_document: totalAnchors,

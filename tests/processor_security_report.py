@@ -20,7 +20,7 @@ def capture(cmd):
     return {"returncode":p.returncode,"stdout":p.stdout.strip(),"stderr":p.stderr.strip()}
 
 def pkg(name):
-    p=capture(["dpkg-query","-W","-f=\${Version}",name])
+    p=capture(["dpkg-query","-W","-f=${Version}",name])
     return p["stdout"] if p["returncode"]==0 else None
 
 def landlock_abi():

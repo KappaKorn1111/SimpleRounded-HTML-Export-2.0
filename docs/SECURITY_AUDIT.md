@@ -36,8 +36,9 @@ The exact inputs, test return codes, stderr, URLs, canary observations, destinat
 | HTML/JavaScript metadata injection | Escaped in tested text context | synthetic script/img payload remained escaped; no injected script element or onerror attribute was observed |
 | Bounded resource stress | Completed | 1k and 5k image input under CPU, address-space, output-file-size and wall-clock limits |
 | Browser/test-tool SCA | npm audit clean for pinned test packages in the initial CI lane | npm reported 0 vulnerabilities in the Playwright/axe test dependency graph |
-| Repository dependency scan | Added to current workflow | Trivy filesystem scan writes a JSON report; final scan status must be taken from the latest completed-head CI run |
-| Runner OS package scan | Added to current workflow | Trivy rootfs scan targets OS packages, including the installed Ubuntu runner libraries; final scan status and findings must be taken from its uploaded JSON report |
+| Repository dependency scan | Completed | Trivy v0.77.0 filesystem report has no Results entries; no application dependency manifest was found |
+| Runner OS package scan | Completed | Trivy v0.77.0 rootfs report for Ubuntu 24.04 inventoried 1,227 packages and reported 25,192 package-level vulnerability matches: 397 Critical, 4,916 High, 8,943 Medium and 10,936 Low. These are OS-runner inventory findings, not application vulnerability counts. Many results are repeated across related kernel package variants. |
+| Browser test dependency scan | Completed | npm audit reported 0 vulnerabilities across the pinned Playwright/axe test dependency graph (3 total audited dependency entries in the npm summary) |
 
 ## Parser configuration and tested mitigation boundaries
 
@@ -69,4 +70,23 @@ Application remediation is assigned to Phase 8 — Security and reliability, wit
 
 ## Evidence
 
-The current workflow artifacts contain security-report.json, baseline-report.json, accessibility-browser-report.json, browser dependency audit and Trivy filesystem/rootfs reports. They are the evidence source; this markdown summarizes the verified results but does not replace the raw reports.
+### Trivy package detail — Ubuntu runner (run 48113420463, Trivy v0.77.0)
+
+The rootfs report identified toolchain package matches that are relevant to the validation environment:
+
+| Package | Installed version | Trivy matches | Severity breakdown |
+|---|---|---:|---|
+| libxml2 | 2.9.14+dfsg-1.3ubuntu3.10 | 8 | 8 Medium |
+| libxml2-utils | 2.9.14+dfsg-1.3ubuntu3.10 | 8 | 8 Medium |
+| libxslt1.1 | 1.1.39-0exp1ubuntu0.24.04.3 | 3 | 2 Medium, 1 Low |
+| xsltproc | 1.1.39-0exp1ubuntu0.24.04.3 | 3 | 2 Medium, 1 Low |
+
+The libxml2 findings reported by the scanner were CVE-2026-137067, CVE-2026-137068, CVE-2026-137069, CVE-2026-137072, CVE-2026-137073, CVE-2026-137074, CVE-2026-137075 and CVE-2026-137082. The libxslt findings were CVE-2025-10911, CVE-2025-7425 and CVE-2025-11731. The Trivy report did not provide a FixedVersion for these package matches. Because Ubuntu may backport fixes without changing the upstream version string, the findings require correlation against Ubuntu USN/package changelog data before declaring each one exploitable in the installed Ubuntu build. They are retained as scanner-reported toolchain risks, not silently cleared or claimed fixed.
+
+The full runner report has 3,292 distinct CVE IDs across 25,192 package-level matches. Linux kernel/azure package variants account for a large share of repeated rows. The runner is an ephemeral CI environment, not the packaged application or a supported production runtime; the findings still matter to CI provenance and must be revisited when the runner image changes.
+
+The filesystem scan contained no result entries because the repository has no app dependency manifest or vendored package target recognized by Trivy. The npm audit separately reports zero vulnerabilities for the pinned browser test dependencies. Absence of app dependency targets is not equivalent to evidence that the OS/toolchain is vulnerability-free.
+
+### Scan evidence
+
+The scan run is [48113420463](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48113420463), artifact ID [16192965459](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48113420463/artifacts/16192965459). It includes security-report.json, baseline-report.json, accessibility-browser-report.json, browser dependency audit, Trivy filesystem/rootfs reports and screenshots. The raw scan results are the source of truth; this markdown summarizes rather than replaces them.

@@ -77,7 +77,10 @@ def copy_media(stage, trusted_source):
     paths = inventory["media"]
     if len(paths) > 15000:
         raise GalleryError("FILE_COUNT_LIMIT", "Excessive media inventory")
-    existing = {normalized_key(item) for item in safe_output_files(stage)}
+    generated = safe_output_files(stage)
+    existing = {normalized_key(item) for item in generated}
+    directories = {normalized_key(p.relative_to(stage).as_posix())
+                   for p in stage.rglob("*") if p.is_dir()}
     normalized = set()
     for relative in paths:
         if not isinstance(relative, str):
@@ -86,8 +89,15 @@ def copy_media(stage, trusted_source):
         key = normalized_key(rel)
         if key in normalized:
             raise GalleryError("OUTPUT_COLLISION", "Duplicate normalized media filename")
-        if key in existing:
-            raise GalleryError("OUTPUT_COLLISION", "Media would overwrite generated output")
+        if key in existing or key in directories:
+            raise GalleryError("OUTPUT_COLLISION", "Media collides with existing output")
+        segments = rel.split("/")
+        for index in range(1, len(segments)):
+            prefix = normalized_key("/".join(segments[:index]))
+            if prefix in existing or prefix in normalized:
+                raise GalleryError("OUTPUT_COLLISION", "Media parent collides with file")
+        if any(other.startswith(key + "/") for other in normalized):
+            raise GalleryError("OUTPUT_COLLISION", "Media file collides with media directory")
         normalized.add(key)
     source_root = Path(trusted_source)
     if source_root.is_symlink() or not source_root.is_dir():

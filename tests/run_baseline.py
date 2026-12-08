@@ -502,6 +502,7 @@ def main():
                                         "exit_code": result.returncode,
                                         "stderr": result.stderr.strip()})
                     raise RuntimeError(f"Original XSLT failed for {name} run {iteration}: {result.stderr.strip()}")
+                assertion_status = "PASS"
                 try:
                     metrics = inspect_output(outdir, definitions, expected)
                 except AssertionError as exc:
@@ -509,9 +510,11 @@ def main():
                     assertion_failures.append(failure)
                     if is_known_empty_gallery_defect(name, str(exc)):
                         expected_failures.append(failure)
+                        assertion_status = "XFAIL"
                         print(f"XFAIL (documented upstream defect): {name} run {iteration}: {exc}")
                     else:
                         unexpected_assertion_failures.append(failure)
+                        assertion_status = "FAIL"
                         print(f"FAIL: {name} run {iteration}: {exc}")
                     generated = [p for p in outdir.rglob("*") if p.is_file()]
                     metrics = {
@@ -530,6 +533,7 @@ def main():
                         print(f"XFAIL (documented upstream empty-gallery defect): run {iteration}: {contract_failure}")
                 metrics["seconds"] = elapsed
                 metrics["peak_rss_kib"] = peak_kib
+                metrics["assertion_status"] = assertion_status
                 runs.append(metrics)
                 samples_time.append(elapsed)
                 if peak_kib is not None:
@@ -537,6 +541,8 @@ def main():
                 successful_runs += 1
             case_metrics[name] = {
                 "repeats": REPEATS,
+                "run_samples": runs,
+                "assertion_statuses": [r["assertion_status"] for r in runs],
                 "median_seconds": statistics.median(r["seconds"] for r in runs),
                 "median_peak_rss_kib": statistics.median(r["peak_rss_kib"] for r in runs if r["peak_rss_kib"] is not None),
                 "generated_files": runs[-1]["generated_file_count"],

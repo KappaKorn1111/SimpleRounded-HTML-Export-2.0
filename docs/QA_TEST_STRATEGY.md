@@ -12,7 +12,7 @@ Assertions cover XML parsing, stylesheet execution, independent EXSLT capability
 
 ## Latest CI result
 
-Run [48089863771](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48089863771) completed with failure (expected gate behavior): 50/50 transformations succeeded, but five empty-gallery output assertions failed because `CollectionsPage2.html` is linked but absent. Generated XHTML/CSS parsing checks passed. The baseline JSON artifact was uploaded (artifact ID `16180372684`).
+Run [48090556245](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48090556245) completed with failure (expected gate behavior): 50/50 transformations succeeded, but five empty-gallery output assertions failed because `CollectionsPage2.html` is linked but absent. Generated XHTML/CSS parsing checks passed. The baseline JSON artifact was uploaded (artifact ID `16178934910`).
 
 The earlier `Permission denied` failure is resolved by explicit Bash invocation. The current nonzero result is a genuine output assertion, not a script launch failure.
 

@@ -32,7 +32,7 @@ The revision work is on `compatibility-baseline-import`, the head of PR #1. A se
 
 ## Executable verification
 
-Latest completed CI run: [48089863771](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48089863771), on commit `a02ecc040feb33c799ccf6cefee4bd9223d1b69e`. It completed with exit code 1 because required empty-gallery output assertions failed. It did **not** fail to launch the script. The workflow invokes `bash scripts/validate.sh`, resolving the earlier `Permission denied` launch failure.
+Latest completed CI run: [48090556245](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48090556245), on commit `2924d6a2ccd9ea9f3a8f8af2266a3fc665606e24`. It completed with exit code 1 because required empty-gallery output assertions failed. It did **not** fail to launch the script. The workflow invokes `bash scripts/validate.sh`, resolving the earlier `Permission denied` launch failure.
 
 Verified processor versions:
 
@@ -40,7 +40,7 @@ Verified processor versions:
 - libxslt 1.1.39
 - libexslt 0.8.21
 
-The independent EXSLT `exsl:document` probe passed. All 50 original-theme transformations completed successfully. Output assertions passed 45/50 runs; the five failures were all the empty-gallery dangling `CollectionsPage2.html` link. Generated XHTML and CSS parser checks passed. The baseline JSON report was uploaded as artifact ID `16180372684`.
+The independent EXSLT `exsl:document` probe passed. All 50 original-theme transformations completed successfully. Output assertions passed 45/50 runs; the five failures were all the empty-gallery dangling `CollectionsPage2.html` link. Generated XHTML and CSS parser checks passed. The baseline JSON report was uploaded as artifact ID `16178934910`.
 
 ## Security and accessibility findings
 
@@ -50,7 +50,7 @@ Generated image elements had alt attributes. The measured `urlColor` on `navigat
 
 ## Performance baseline
 
-Ten synthetic scenarios were executed five times each. Latest aggregate run median transformation time was 0.00417 seconds and median peak RSS was 7,676 KiB. Detailed per-fixture output metrics are in [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md). These measurements do not include browser rendering or real KIPI exports.
+Ten synthetic scenarios were executed five times each. Latest aggregate run median transformation time was 0.00451 seconds and median peak RSS was 7,606 KiB. Detailed per-fixture output metrics are in [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md). These measurements do not include browser rendering or real KIPI exports.
 
 ## Roadmap preservation
 

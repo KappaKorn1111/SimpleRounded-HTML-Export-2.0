@@ -95,6 +95,8 @@ listBackground - The Color of the Thumb list.
 				src="{$relPath}{$styledir}niftycube.js"></script>
 			<script
 				type="text/javascript">
+                    /* niftyCorners.css is already linked with the page-specific root prefix. */
+                    niftyCss = true;
 					window.onload = function()
 					{
 						Nifty("div.header", "big transparent");

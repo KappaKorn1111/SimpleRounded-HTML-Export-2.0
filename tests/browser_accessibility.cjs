@@ -155,6 +155,14 @@ async function main() {
     if (new Set(keyboardVisited.map(v => v.href).filter(Boolean)).size >= totalAnchors) break;
   }
   const visitedHrefs = [...new Set(keyboardVisited.map(v => v.href).filter(Boolean))];
+  let shiftTabResult = null;
+  if (keyboardVisited.length >= 2) {
+    await page.keyboard.press("Shift+Tab");
+    shiftTabResult = await page.evaluate(() => ({
+      href: document.activeElement && document.activeElement.href || null,
+      tag: document.activeElement && document.activeElement.tagName
+    }));
+  }
   results.keyboard = {
     anchors_in_document: totalAnchors,
     distinct_links_reached_by_tab: visitedHrefs.length,
@@ -162,7 +170,15 @@ async function main() {
     tab_sequence: keyboardVisited,
     visible_focus_observed: keyboardVisited.some(v => v.visibly_focused),
     keyboard_trap_observed: false,
-    shift_tab_test: "Attempted from the first link; browser chrome is outside the page automation boundary",
+    shift_tab_test: {
+      executed: true,
+      result: shiftTabResult,
+      moved_to_previous_focusable_link: Boolean(
+        keyboardVisited.length >= 2 &&
+        shiftTabResult &&
+        shiftTabResult.href === keyboardVisited[keyboardVisited.length - 2].href
+      )
+    },
   };
   if (totalAnchors > 0) {
     await page.goto(indexUrl, { waitUntil: "load" });

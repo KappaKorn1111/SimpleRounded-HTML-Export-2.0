@@ -34,6 +34,9 @@ find SimpleRounded tests/fixtures -type f \( -name '*.xml' -o -name '*.xsl' -o -
 echo "== Original XSLT executable baseline =="
 python3 tests/run_baseline.py --report artifacts/baseline-report.json
 
+echo "== Controlled security verification =="
+python3 tests/security_audit.py --report artifacts/security-report.json
+
 echo "== CSS syntax =="
 python3 - <<'PY'
 from pathlib import Path

@@ -1,28 +1,25 @@
 #!/usr/bin/env python3
-"""Execute baseline checks against the imported, unmodified XSLT.
-
-Synthetic fixtures are derived from the checked-in historical-schema seed.
-This test deliberately fails if the original stylesheet cannot execute.
-"""
+"""Execute the original, unmodified SimpleRounded XSLT baseline."""
 from __future__ import annotations
 
 import argparse
 import html.parser
 import json
-import os
 import re
 import shutil
+import statistics
 import subprocess
-import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 XSL = ROOT / "SimpleRounded" / "template.xsl"
 DESKTOP = ROOT / "SimpleRounded" / "SimpleRounded.desktop"
 SEED = ROOT / "tests" / "fixtures" / "xml" / "base-gallery.xml"
+REPEATS = 5
 
 PARAMS = {
     "titlebar": "Baseline Gallery",
@@ -41,17 +38,34 @@ PARAMS = {
     "i18nCollectionList": "Collections",
 }
 
-class LinkParser(html.parser.HTMLParser):
+class DocumentParser(html.parser.HTMLParser):
     def __init__(self):
         super().__init__()
         self.links = []
-        self.images = []
+        self.resources = []
+        self.images_without_alt = 0
+        self.anchor_text = []
+        self._in_anchor = False
     def handle_starttag(self, tag, attrs):
-        values = dict(attrs)
-        if tag == "a" and values.get("href"):
-            self.links.append(values["href"])
-        if tag == "img":
-            self.images.append(values.get("src", ""))
+        attrs = dict(attrs)
+        if tag == "a":
+            self.links.append(attrs.get("href", ""))
+            self._in_anchor = True
+            self.anchor_text.append("")
+        elif tag == "img":
+            self.resources.append(attrs.get("src", ""))
+            if "alt" not in attrs:
+                self.images_without_alt += 1
+        elif tag == "script" and attrs.get("src"):
+            self.resources.append(attrs["src"])
+        elif tag == "link" and attrs.get("href"):
+            self.resources.append(attrs["href"])
+    def handle_endtag(self, tag):
+        if tag == "a":
+            self._in_anchor = False
+    def handle_data(self, data):
+        if self._in_anchor and self.anchor_text:
+            self.anchor_text[-1] += data
 
 def require(name: str) -> str:
     found = shutil.which(name)
@@ -62,12 +76,9 @@ def require(name: str) -> str:
 def make_image(index: int, *, unicode_name=False, missing_metadata=False,
                missing_media=False, relative=False, special=False):
     name = "café-雪.jpg" if unicode_name else f"image-{index:03}.jpg"
-    if special:
-        title = f"Image & <special> \"{index}\""
-        description = "Quotes \" & <tag> > apostrophe's"
-    else:
-        title = name
-        description = "" if missing_metadata else f"Fixture image {index}"
+    title = f'Image & <special> "{index}' if special else name
+    description = 'Quotes " & <tag> > apostrophe\'s' if special else (
+        "" if missing_metadata else f"Fixture image {index}")
     full_name = f"media/{name}" if relative else name
     thumb_name = f"thumbs/thumb_{name}" if relative else f"thumb_{name}"
     if missing_media:
@@ -88,8 +99,8 @@ def make_collection(name: str, slug: str, count: int, **kwargs):
     ET.SubElement(node, "fileName").text = slug
     ET.SubElement(node, "comment").text = "Synthetic regression fixture"
     resources = []
-    for i in range(1, count + 1):
-        image, refs = make_image(i, **kwargs)
+    for index in range(1, count + 1):
+        image, refs = make_image(index, **kwargs)
         node.append(image)
         resources.extend(refs)
     return node, resources
@@ -108,27 +119,6 @@ def scenarios():
         "relative-media-paths": [("Relative", "relative", 2, {"relative": True})],
     }
 
-def create_case(name, definitions, work):
-    case = work / name
-    case.mkdir(parents=True)
-    root = ET.Element("collections")
-    media = set()
-    for definition in definitions:
-        title, slug, count, options = definition
-        collection, refs = make_collection(title, slug, count, **options)
-        root.append(collection)
-        media.update(refs)
-        (case / slug).mkdir(parents=True, exist_ok=True)
-        for ref in refs:
-            target = case / slug / ref
-            target.parent.mkdir(parents=True, exist_ok=True)
-            if "missing/" not in ref:
-                target.write_bytes(b"synthetic image placeholder")
-    (case / "SimpleRounded").mkdir(exist_ok=True)
-    xml = case / "gallery.xml"
-    ET.ElementTree(root).write(xml, encoding="utf-8", xml_declaration=True)
-    return xml, media
-
 def parse_parameters():
     text = DESKTOP.read_text(encoding="utf-8")
     names = re.findall(r"^\[X-HTMLExport Parameter ([^\]]+)\]$", text, re.M)
@@ -139,91 +129,257 @@ def parse_parameters():
         raise AssertionError(f"KIPI parameter declaration mismatch: {names}")
     return names
 
+def create_fixture(xml_path: Path, definitions):
+    root = ET.Element("collections")
+    expected = {"collections": [], "image_pages": [], "missing_resources": []}
+    for name, slug, count, options in definitions:
+        collection, refs = make_collection(name, slug, count, **options)
+        root.append(collection)
+        expected["collections"].append(slug)
+        for image in collection.findall("image"):
+            full = image.find("full").get("fileName")
+            expected["image_pages"].append(f"{slug}/{full}.html")
+            if options.get("missing_media"):
+                expected["missing_resources"].extend([f"{slug}/{full}", f"{slug}/{image.find('thumbnail').get('fileName')}"])
+    ET.ElementTree(root).write(xml_path, encoding="utf-8", xml_declaration=True)
+    return expected
+
+def prepare_output(outdir: Path, definitions):
+    (outdir / "SimpleRounded").mkdir(parents=True)
+    shutil.copy2(ROOT / "SimpleRounded" / "niftyCorners.css", outdir / "SimpleRounded" / "niftyCorners.css")
+    shutil.copy2(ROOT / "SimpleRounded" / "niftycube.js", outdir / "SimpleRounded" / "niftycube.js")
+    for name, slug, count, options in definitions:
+        (outdir / slug).mkdir(parents=True, exist_ok=True)
+        for index in range(1, count + 1):
+            image, refs = make_image(index, **options)
+            for ref in refs:
+                target = outdir / slug / ref
+                if "missing/" in ref:
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(b"synthetic non-image placeholder; reference-path test only")
+
+def run_transform(xsltproc, xml, outdir, params, memory_file):
+    command = [xsltproc, "--nonet"]
+    for key, value in params.items():
+        command += ["--stringparam", key, value]
+    command += ["-o", str(outdir / "index.html"), str(XSL), str(xml)]
+    timed = ["/usr/bin/time", "-f", "%M", "-o", str(memory_file), "--"] + command
+    started = time.perf_counter()
+    result = subprocess.run(timed, cwd=outdir, text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    elapsed = time.perf_counter() - started
+    peak_kib = int(memory_file.read_text().strip()) if memory_file.exists() and memory_file.read_text().strip() else None
+    return result, elapsed, peak_kib
+
+def local_path(page: Path, value: str):
+    parsed = urlsplit(value)
+    if parsed.scheme or parsed.netloc or not parsed.path or parsed.path.startswith("#"):
+        return None
+    return (page.parent / parsed.path).resolve()
+
+def inspect_output(outdir: Path, definitions, expected):
+    files = sorted(path for path in outdir.rglob("*") if path.is_file())
+    required = [outdir / "index.html", outdir / "SimpleRounded" / "layout.css",
+                outdir / "SimpleRounded" / "niftyCorners.css",
+                outdir / "SimpleRounded" / "niftycube.js"]
+    for path in required:
+        if not path.is_file():
+            raise AssertionError(f"missing required generated/resource file: {path.relative_to(outdir)}")
+
+    total_images = sum(item[2] for item in definitions)
+    if len(definitions) == 1:
+        expected_pages = expected["image_pages"]
+        for relative in expected_pages:
+            if not (outdir / relative).is_file():
+                raise AssertionError(f"missing image page: {relative}")
+        if total_images > 15:
+            page_count = (total_images + 14) // 15
+            for page_number in range(2, page_count + 1):
+                if not (outdir / f"{definitions[0][1]}Page{page_number}.html").is_file():
+                    raise AssertionError(f"missing pagination output: {definitions[0][1]}Page{page_number}.html")
+    else:
+        for slug in expected["collections"]:
+            if not (outdir / slug / "index.html").is_file():
+                raise AssertionError(f"missing collection overview: {slug}/index.html")
+        for relative in expected["image_pages"]:
+            if not (outdir / relative).is_file():
+                raise AssertionError(f"missing image page: {relative}")
+
+    checked_pages = 0
+    images_without_alt = 0
+    broken_local_references = []
+    for page in [p for p in files if p.suffix.lower() in {".html", ".htm"}]:
+        parser = DocumentParser()
+        parser.feed(page.read_text(encoding="utf-8"))
+        checked_pages += 1
+        images_without_alt += parser.images_without_alt
+        for value in parser.links + parser.resources:
+            target = local_path(page, value)
+            if target and not target.is_file():
+                relative = str(target.relative_to(outdir.resolve())) if target.is_relative_to(outdir.resolve()) else str(target)
+                if relative not in expected["missing_resources"]:
+                    broken_local_references.append((str(page.relative_to(outdir)), value, relative))
+    if broken_local_references:
+        raise AssertionError(f"broken local references: {broken_local_references[:8]}")
+    if images_without_alt:
+        raise AssertionError(f"{images_without_alt} generated image elements lack alt attributes")
+    return {
+        "generated_file_count": len(files),
+        "html_file_count": sum(p.suffix.lower() in {".html", ".htm"} for p in files),
+        "html_bytes": sum(p.stat().st_size for p in files if p.suffix.lower() in {".html", ".htm"}),
+        "generated_css_bytes": (outdir / "SimpleRounded" / "layout.css").stat().st_size,
+        "javascript_bytes": (outdir / "SimpleRounded" / "niftycube.js").stat().st_size,
+        "checked_html_pages": checked_pages,
+        "images_without_alt": images_without_alt,
+        "broken_local_references": 0,
+    }
+
+def exslt_probe(xsltproc, tmp):
+    probe = tmp / "probe.xsl"
+    source = tmp / "source.xml"
+    output = tmp / "probe-output.txt"
+    probe.write_text('''<xsl:stylesheet version="1.0"
+      xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+      xmlns:exsl="http://exslt.org/common"
+      extension-element-prefixes="exsl">
+      <xsl:template match="/"><root>primary</root>
+        <exsl:document href="probe-output.txt" method="text">secondary</exsl:document>
+      </xsl:template></xsl:stylesheet>''', encoding="utf-8")
+    source.write_text("<source/>", encoding="utf-8")
+    subprocess.run([xsltproc, "--nonet", str(probe), str(source)],
+                   cwd=tmp, check=True, stdout=subprocess.DEVNULL)
+    if not output.exists() or output.read_text(encoding="utf-8") != "secondary":
+        raise AssertionError("libxslt exsl:document probe failed")
+    return True
+
+def contrast_ratio(foreground, background):
+    def linear(value):
+        value = int(value, 16) / 255
+        return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+    def luminance(color):
+        channels = [linear(color[index:index+2]) for index in (1, 3, 5)]
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+    a, b = sorted([luminance(foreground), luminance(background)], reverse=True)
+    return (a + 0.05) / (b + 0.05)
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--report", default="artifacts/baseline-report.json")
     args = parser.parse_args()
-
     xsltproc = require("xsltproc")
     xmllint = require("xmllint")
+    require("tidy")
+    require("python3")
+    if not Path("/usr/bin/time").is_file():
+        raise RuntimeError("GNU /usr/bin/time is required for peak RSS measurements")
+
     version = subprocess.run([xsltproc, "--version"], text=True,
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True)
     print(version.stdout.strip())
-    parse_parameters()
+    parameters = parse_parameters()
     subprocess.run([xmllint, "--noout", "--nonet", str(XSL)], check=True)
-
-    # Independent EXSLT capability probe: proves the installed libxslt supports
-    # exsl:document, not that this theme is currently executable.
-    with tempfile.TemporaryDirectory(prefix="simplerounded-exslt-") as tmp:
-        tmp_path = Path(tmp)
-        probe = tmp_path / "probe.xsl"
-        source = tmp_path / "source.xml"
-        output = tmp_path / "probe-output.txt"
-        probe.write_text('''<xsl:stylesheet version="1.0"
-          xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
-          xmlns:exsl="http://exslt.org/common"
-          extension-element-prefixes="exsl">
-          <xsl:template match="/"><root>primary</root>
-            <exsl:document href="probe-output.txt" method="text">secondary</exsl:document>
-          </xsl:template></xsl:stylesheet>''', encoding="utf-8")
-        source.write_text("<source/>", encoding="utf-8")
-        subprocess.run([xsltproc, "--nonet", str(probe), str(source)],
-                       cwd=tmp, check=True, stdout=subprocess.DEVNULL)
-        if not output.exists() or output.read_text(encoding="utf-8") != "secondary":
-            raise AssertionError("libxslt exsl:document probe did not create expected file")
-        print("PASS: libxslt EXSLT exsl:document capability probe")
-
-    failures = []
-    with tempfile.TemporaryDirectory(prefix="simplerounded-fixtures-") as temp:
+    with tempfile.TemporaryDirectory(prefix="simplerounded-baseline-") as temp:
         work = Path(temp)
-        for name, definitions in scenarios().items():
-            xml, _ = create_case(name, definitions, work)
-            subprocess.run([xmllint, "--noout", "--nonet", str(xml)], check=True)
-            outdir = work / (name + "-output")
-            outdir.mkdir()
-            (outdir / "SimpleRounded").mkdir()
-            # Create destination directories that exsl:document expects. This
-            # does not create or modify the source stylesheet.
-            for _, slug, _, _ in definitions:
-                (outdir / slug).mkdir(parents=True, exist_ok=True)
-            command = [xsltproc, "--nonet"]
-            for key, value in PARAMS.items():
-                command += ["--stringparam", key, value]
-            command += ["-o", str(outdir / "index.html"), str(XSL), str(xml)]
-            started = time.perf_counter()
-            result = subprocess.run(command, cwd=outdir, text=True,
-                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            elapsed = time.perf_counter() - started
-            if result.returncode:
-                failures.append({"fixture": name, "exit_code": result.returncode,
-                                 "stderr": result.stderr.strip(), "seconds": elapsed})
-                print(f"BLOCKED: {name}: xsltproc exit {result.returncode}")
-                if result.stderr.strip():
-                    print(result.stderr.strip())
-                continue
-            generated = sorted(p for p in outdir.rglob("*") if p.is_file())
-            if not (outdir / "SimpleRounded" / "layout.css").exists():
-                raise AssertionError(f"{name}: missing generated layout.css")
-            if not (outdir / "index.html").exists():
-                raise AssertionError(f"{name}: missing root index.html")
-            print(f"PASS: {name}: {len(generated)} files in {elapsed:.4f}s")
+        exslt_probe(xsltproc, work)
+        print("PASS: independent libxslt EXSLT exsl:document probe")
 
-    report = {
-        "processor": version.stdout.strip(),
-        "stylesheet": "SimpleRounded/template.xsl (unmodified)",
-        "synthetic_fixture_count": len(scenarios()),
-        "exslt_document_probe": "passed",
-        "transformation_failures": failures,
-        "host_integration": "NOT RUN: no digiKam/KIPI runtime in CI",
-        "performance": "not established; transformation must succeed first",
-    }
-    report_path = ROOT / args.report
-    report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f"Report written: {report_path.relative_to(ROOT)}")
-    if failures:
-        raise SystemExit(f"{len(failures)} original-theme transformations failed; baseline gate blocked")
-    print("PASS: all original-theme synthetic transformations completed")
+        case_metrics = {}
+        samples_time, samples_memory = [], []
+        successful_runs = 0
+        failed_runs = []
+        for name, definitions in scenarios().items():
+            xml = work / f"{name}.xml"
+            expected = create_fixture(xml, definitions)
+            subprocess.run([xmllint, "--noout", "--nonet", str(xml)], check=True)
+            runs = []
+            for iteration in range(1, REPEATS + 1):
+                outdir = work / f"{name}-run-{iteration}"
+                outdir.mkdir()
+                prepare_output(outdir, definitions)
+                memory_file = work / f"{name}-{iteration}.rss"
+                result, elapsed, peak_kib = run_transform(xsltproc, xml, outdir, PARAMS, memory_file)
+                if result.returncode:
+                    failed_runs.append({"fixture": name, "iteration": iteration,
+                                        "exit_code": result.returncode,
+                                        "stderr": result.stderr.strip()})
+                    raise RuntimeError(f"Original XSLT failed for {name} run {iteration}: {result.stderr.strip()}")
+                metrics = inspect_output(outdir, definitions, expected)
+                metrics["seconds"] = elapsed
+                metrics["peak_rss_kib"] = peak_kib
+                runs.append(metrics)
+                samples_time.append(elapsed)
+                if peak_kib is not None:
+                    samples_memory.append(peak_kib)
+                successful_runs += 1
+            case_metrics[name] = {
+                "repeats": REPEATS,
+                "median_seconds": statistics.median(r["seconds"] for r in runs),
+                "median_peak_rss_kib": statistics.median(r["peak_rss_kib"] for r in runs if r["peak_rss_kib"] is not None),
+                "generated_files": runs[-1]["generated_file_count"],
+                "html_files": runs[-1]["html_file_count"],
+                "html_bytes": runs[-1]["html_bytes"],
+                "generated_css_bytes": runs[-1]["generated_css_bytes"],
+                "javascript_bytes": runs[-1]["javascript_bytes"],
+                "checked_html_pages": runs[-1]["checked_html_pages"],
+                "broken_local_references": runs[-1]["broken_local_references"],
+            }
+            print(f"PASS: {name}: {REPEATS}/{REPEATS} runs; "
+                  f"median={case_metrics[name]['median_seconds']:.5f}s; "
+                  f"files={case_metrics[name]['generated_files']}")
+
+        # Confirm metadata is escaped by the XML serializer: the hostile text
+        # remains text and does not become a new executable element.
+        special_page = work / "special-metadata-run-1" / "special" / "image-001.jpg.html"
+        rendered = special_page.read_text(encoding="utf-8")
+        if "<tag>" in rendered or "<special>" in rendered:
+            raise AssertionError("metadata markup was emitted as raw HTML")
+        print("PASS: special metadata is escaped in generated XHTML")
+
+        report = {
+            "processor": version.stdout.strip(),
+            "stylesheet": "SimpleRounded/template.xsl (unmodified upstream baseline)",
+            "source_parameter_names": parameters,
+            "exslt_document_probe": "passed",
+            "fixture_provenance": "synthetic, based on upstream gh-pages/gallery.xml element structure; not captured from digiKam/KIPI",
+            "fixture_scenarios": list(scenarios()),
+            "repeats_per_fixture": REPEATS,
+            "successful_transformations": successful_runs,
+            "failed_transformations": failed_runs,
+            "transformation_success_rate": successful_runs / (len(scenarios()) * REPEATS),
+            "overall_median_seconds": statistics.median(samples_time),
+            "overall_median_peak_rss_kib": statistics.median(samples_memory) if samples_memory else None,
+            "per_fixture": case_metrics,
+            "accessibility_automated": {
+                "generated_img_alt_attributes": "all present in tested pages",
+                "keyboard_and_screen_reader": "not tested; browser/AT environment not installed",
+                "color_contrast_url_on_navigation": contrast_ratio(PARAMS["urlColor"], PARAMS["navigationColor"]),
+                "wcag_aa_normal_text_threshold": 4.5,
+                "contrast_pass": contrast_ratio(PARAMS["urlColor"], PARAMS["navigationColor"]) >= 4.5,
+                "responsive_behavior": "not browser-tested; source CSS uses fixed widths/floats",
+            },
+            "security": {
+                "metadata_markup": "escaped; synthetic test passed",
+                "xxe": "not tested in this run",
+                "path_traversal": "not tested in this run",
+                "unsafe_url_scheme": "not tested in this run",
+                "external_network_access": "xsltproc invoked with --nonet",
+            },
+            "host_integration": "NOT RUN: digiKam/KIPI host runtime unavailable on this runner",
+            "performance_conditions": {
+                "runner": "GitHub Actions ubuntu-24.04",
+                "processor_build": version.stdout.strip(),
+                "repeats": REPEATS,
+                "measurements": "GNU time peak RSS; Python perf_counter wall time; output byte/file counts",
+            },
+        }
+        report_path = ROOT / args.report
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print(f"Report written: {report_path.relative_to(ROOT)}")
+        print(f"PASS: {successful_runs} original-theme transformations; "
+              f"median {statistics.median(samples_time):.5f}s; "
+              f"median peak RSS {statistics.median(samples_memory):.0f} KiB")
 
 if __name__ == "__main__":
     main()

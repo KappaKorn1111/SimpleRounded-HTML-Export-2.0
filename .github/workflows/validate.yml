@@ -72,9 +72,10 @@ jobs:
           scan-type: fs
           scan-ref: .
           scanners: vuln
+          severity: HIGH,CRITICAL
           format: json
           output: artifacts/trivy-filesystem-vulnerability-report.json
-          exit-code: '0'
+          exit-code: '1'
 
       - name: Scan Ubuntu runner OS packages with Trivy rootfs
         uses: aquasecurity/trivy-action@v0.36.0

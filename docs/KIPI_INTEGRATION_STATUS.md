@@ -12,7 +12,7 @@ A current digiKam package candidate cannot be treated as a host for the original
 
 ## Executed runner package inventory
 
-Run 48114680108 (Revision 2 CI) executed tests/check_kipi_environment.py on Ubuntu 24.04:
+Run 48116763184 (Revision 2 CI) executed tests/check_kipi_environment.py on Ubuntu 24.04:
 
 | Package / component | Installed | APT candidate |
 |---|---|---|

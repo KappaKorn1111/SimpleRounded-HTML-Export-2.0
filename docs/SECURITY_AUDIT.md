@@ -37,7 +37,7 @@ The exact inputs, test return codes, stderr, URLs, canary observations, destinat
 | Image full/@fileName path traversal | Confirmed | XML value wrote outside the gallery root within the disposable temp root and emitted an untrusted thumbnail reference |
 | Read-only output permissions | Write blocked | xsltproc emitted I/O error when output directories were chmod 0555; runner privilege caveat applies |
 | URL policy | Missing | values emitted without scheme allowlist; see URL-case array in JSON |
-| HTML/JavaScript metadata injection | Escaped in tested text context | synthetic script/img payload remained escaped; no injected script element or onerror attribute was observed |
+| HTML/JavaScript metadata injection | Escaped in all three tested text contexts | image description, collection name and titlebar parameter; no payload appeared in executable script and no injected onerror attribute was observed; template inline JS is static |
 | Bounded resource stress | Completed | 1k and 5k image input under CPU, address-space, output-file-size and wall-clock limits |
 | Browser/test-tool SCA | npm audit clean for pinned test packages in the initial CI lane | npm reported 0 vulnerabilities in the Playwright/axe test dependency graph |
 | Repository dependency scan | Completed | Trivy v0.77.0 filesystem report has no Results entries; no application dependency manifest was found |
@@ -76,7 +76,7 @@ Application remediation is assigned to Phase 8 — Security and reliability, wit
 
 ## Evidence
 
-### Trivy package detail — Ubuntu runner (run 48113420463, Trivy v0.77.0)
+### Trivy package detail — Ubuntu runner (run 48116763184, Trivy v0.77.0)
 
 The rootfs report identified toolchain package matches that are relevant to the validation environment:
 
@@ -97,4 +97,4 @@ The filesystem scan contained no result entries because the repository has no ap
 
 ### Scan evidence
 
-The latest full Revision 2 run is [48114680108](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48114680108), artifact ID [16192727221](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48114680108/artifacts/16192727221). It includes the additional image filename traversal and --nowrite restriction tests as well as the prior reports. It includes security-report.json, baseline-report.json, accessibility-browser-report.json, browser dependency audit, Trivy filesystem/rootfs reports and screenshots. The raw scan results are the source of truth; this markdown summarizes rather than replaces them.
+The latest full Revision 2 security run is [48116763184](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48116763184), artifact ID [16191928274](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48116763184/artifacts/16191928274). It includes the additional image filename traversal and --nowrite restriction tests as well as the prior reports. It includes security-report.json, baseline-report.json, accessibility-browser-report.json, browser dependency audit, Trivy filesystem/rootfs reports and screenshots. The raw scan results are the source of truth; this markdown summarizes rather than replaces them.

@@ -37,7 +37,8 @@ def prepare_media(count,root):
 
 def file_stats(root):
     files=[p for p in root.rglob("*") if p.is_file()]
-    return len(files),sum(p.stat().st_size for p in files)
+    html_css=[p for p in files if p.suffix.lower() in (".html",".css")]
+    return len(files),sum(p.stat().st_size for p in files),sum(p.stat().st_size for p in html_css)
 
 def validate_transform(root,count):
     html=list(root.rglob("*.html"))
@@ -82,8 +83,8 @@ def xslt_run(xml,stylesheet,count):
             cmd+=["--stringparam",key,value]
         cmd+=["-o",str(out/"index.html"),str(stylesheet),str(xml)]
         metrics=time_command(cmd,cwd=out)
-        files,bytes_=file_stats(out)
-        metrics.update({"files":files,"bytes":bytes_,"functional_success":metrics["returncode"]==0 and validate_transform(out,count)})
+        files,bytes_,html_css=file_stats(out)
+        metrics.update({"files":files,"bytes":bytes_,"html_css_bytes":html_css,"functional_success":metrics["returncode"]==0 and validate_transform(out,count)})
         return metrics
     finally:
         shutil.rmtree(out,ignore_errors=True)
@@ -97,9 +98,9 @@ def pipeline_run(xml,media,count,tag):
     if metrics["returncode"]!=0:
         metrics.update({"files":0,"bytes":0,"functional_success":False})
         return metrics
-    files,bytes_=file_stats(final)
+    files,bytes_,html_css=file_stats(final)
     ok=(final/"gallery-manifest.json").is_file() and (final/"index.html").is_file()
-    metrics.update({"files":files,"bytes":bytes_,"functional_success":ok})
+    metrics.update({"files":files,"bytes":bytes_,"html_css_bytes":html_css,"functional_success":ok})
     shutil.rmtree(final,ignore_errors=True)
     return metrics
 
@@ -117,6 +118,7 @@ def summarize(samples):
         "peak_rss_kib":stat("peak_rss_kib"),
         "files":stat("files"),
         "bytes":stat("bytes"),
+        "html_css_bytes":stat("html_css_bytes"),
         "functional_success_rate":sum(bool(x["functional_success"]) for x in samples)/len(samples),
         "execution_success_rate":sum(x["returncode"]==0 for x in samples)/len(samples)
     }
@@ -164,9 +166,9 @@ for w in report["workloads"].values():
     ratios.append({
         "time_ratio_original_over_hardened":a["wall_seconds"]["median"]/b["wall_seconds"]["median"],
         "rss_ratio_original_over_hardened":a["peak_rss_kib"]["median"]/b["peak_rss_kib"]["median"],
-        "bytes_ratio_original_over_hardened":a["bytes"]["median"]/b["bytes"]["median"],
+        "html_css_bytes_ratio_original_over_hardened":a["html_css_bytes"]["median"]/b["html_css_bytes"]["median"],
         "reliability_ratio":b["functional_success_rate"]/a["functional_success_rate"] if a["functional_success_rate"] else 0,
-        "secured_overhead_vs_hardened":w["C_secured_durable"]["wall_seconds"]["median"]/b["wall_seconds"]["median"]
+        "secured_overhead_vs_hardened":w["C_secured_durable"]["wall_seconds"]["median"]/max(b["wall_seconds"]["median"],1e-9)
     })
 report["aggregate_ratios"]={
     key:statistics.median([r[key] for r in ratios]) for key in ratios[0]

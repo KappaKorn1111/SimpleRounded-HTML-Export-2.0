@@ -232,11 +232,15 @@ async function main() {
       outlineStyle: getComputedStyle(document.activeElement).outlineStyle,
       outlineWidth: getComputedStyle(document.activeElement).outlineWidth
     }));
+    const navigationWait = page.waitForURL(
+      url => url.pathname.endsWith("/album/image-001.svg.html"),
+      { timeout: 8000 }
+    ).then(() => true).catch(() => false);
     await page.keyboard.press("Enter");
-    await page.waitForLoadState("load");
+    const navigated = await navigationWait;
     results.keyboard.enter_activation = {
       first_focused_link: firstFocused,
-      navigated_to_image_detail: page.url().endsWith("/album/image-001.svg.html"),
+      navigated_to_image_detail: navigated,
       resulting_url: page.url()
     };
   }

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<collections>
+  <collection>
+    <name>Sample Album</name>
+    <fileName>sample-album</fileName>
+    <comment>Fixture generated from the documented historical gallery.xml structure.</comment>
+    <image>
+      <title>sample-image.jpg</title>
+      <description>Baseline fixture image</description>
+      <date>2026-01-01T12:00:00</date>
+      <full fileName="sample-image.jpg" width="640" height="480"/>
+      <thumbnail fileName="thumb_sample-image.jpg" width="120" height="90"/>
+    </image>
+  </collection>
+</collections>

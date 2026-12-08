@@ -31,7 +31,7 @@ Only the exact empty-gallery fixture with the documented missing CollectionsPage
 
 ## Latest completed evidence before full Trivy integration
 
-Run 48111184110 completed all workflow steps that existed at that commit. Its artifact contained:
+Final Revision 2 run 48116763184 completed all 19 workflow steps successfully and uploaded artifact 16191928274. Its artifact contained:
 - 50/50 successful transformations.
 - 45/50 output assertions passed, five exact empty-gallery XFAILs, zero unexpected failures.
 - 7 controlled baseline security findings.

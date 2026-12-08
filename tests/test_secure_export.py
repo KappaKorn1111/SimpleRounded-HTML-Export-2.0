@@ -142,6 +142,7 @@ for target in (outside, root/'link', root/'../escape'):
                             target.parent.mkdir(parents=True, exist_ok=True)
                             with target.open("xb") as handle:
                                 handle.write(baseline.IMAGE_FIXTURE.read_bytes())
+                (out / ".sr-media.json").unlink()
                 if name=="empty-gallery":
                     result = baseline.inspect_empty_gallery(out,1)
                     self.assertEqual(result["dangling_navigation_links"],["CollectionsPage2.html"])

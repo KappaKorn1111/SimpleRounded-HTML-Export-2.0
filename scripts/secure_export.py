@@ -1,5 +1,9 @@
 """Standalone export into a new private gallery directory; never use untrusted XSLT."""
 import argparse
+import json
+import subprocess
+import sys
+import resource
 import os
 from pathlib import Path
 import re
@@ -98,12 +102,8 @@ def export(data, parent, params=None):
         raise ValueError("Unknown parameter")
     root = parse(data)
     validate(root, params)
-    style = parse((THEME / "template-hardened.xsl").read_bytes())
-    # Trusted stylesheet only. EXSLT needs file writes; input path validation and
-    # a fresh private directory are additional controls, not an OS sandbox.
-    transform = etree.XSLT(style, access_control=etree.XSLTAccessControl(
-        read_file=False, read_network=False, write_network=False,
-        write_file=True, create_dir=False))
+    if len(root.xpath('//image')) > 5000 or len(root.findall('collection')) > 500:
+        raise ValueError('Gallery size limit exceeded')
     out = Path(tempfile.mkdtemp(prefix="gallery-", dir=Path(parent).resolve(strict=True)))
     try:
         (out/"SimpleRounded").mkdir()
@@ -115,22 +115,40 @@ def export(data, parent, params=None):
                 (base.joinpath(*parts)).parent.mkdir(parents=True, exist_ok=True)
         for name in ("niftyCorners.css","niftycube.js"):
             shutil.copyfile(THEME/name,out/"SimpleRounded"/name)
-        # libxslt resolves secondary output relative to process cwd.
-        # CLI is single-process; library callers must not call concurrently.
-        previous = Path.cwd()
-        try:
-            os.chdir(out)
-            result = transform(root, **{k:etree.XSLT.strparam(v) for k,v in params.items()})
-            with open("index.html","xb") as handle:
-                handle.write(bytes(result))
-        finally:
-            os.chdir(previous)
+        payload = json.dumps({"xml": __import__("base64").b64encode(data).decode("ascii"), "params": params})
+        result = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--worker"],
+                                input=payload, text=True, cwd=out,
+                                capture_output=True, timeout=30)
+        if result.returncode:
+            raise RuntimeError("Restricted transformation failed: " + result.stderr[-2000:])
+        if sum(p.stat().st_size for p in out.rglob("*") if p.is_file()) > 128*1024*1024:
+            raise ValueError("Output volume limit exceeded")
         return out
     except BaseException:
         shutil.rmtree(out)
         raise
 
+def worker():
+    resource.setrlimit(resource.RLIMIT_CPU, (20, 20))
+    resource.setrlimit(resource.RLIMIT_AS, (512*1024*1024, 512*1024*1024))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (16*1024*1024, 16*1024*1024))
+    payload = json.load(sys.stdin)
+    root = parse(__import__("base64").b64decode(payload["xml"], validate=True))
+    validate(root, payload["params"])
+    style = parse((THEME / "template-hardened.xsl").read_bytes())
+    transform = etree.XSLT(style, access_control=etree.XSLTAccessControl(
+        read_file=False, read_network=False, write_network=False,
+        write_file=True, create_dir=False))
+    from linux_confinement import confine_writes
+    confine_writes(Path.cwd())
+    result = transform(root, **{k:etree.XSLT.strparam(v) for k,v in payload["params"].items()})
+    with open("index.html","xb") as handle:
+        handle.write(bytes(result))
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--worker"]:
+        worker()
+        sys.exit(0)
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("xml", type=Path)
     cli.add_argument("parent", type=Path)

@@ -81,8 +81,13 @@ def _load_manifest(source):
         entries.append(item)
     if total > MAX_BYTES:
         raise DurablePublicationError("STORAGE_QUOTA", "Validated gallery exceeds persistent transfer policy")
-    if len(entries) + 1 > MAX_INODES:
-        raise DurablePublicationError("FILE_COUNT_LIMIT", "Validated gallery exceeds persistent file-count policy")
+    directories = set()
+    for item in entries:
+        parts = item["path"].split("/")[:-1]
+        for index in range(1, len(parts) + 1):
+            directories.add("/".join(parts[:index]))
+    if len(entries) + len(directories) + 1 > MAX_INODES:
+        raise DurablePublicationError("FILE_COUNT_LIMIT", "Validated gallery exceeds persistent inode policy")
     return raw, entries
 
 def _source_file(source_root, relative):

@@ -1,4 +1,5 @@
 import hashlib
+import os
 import json
 import shutil
 import sys
@@ -152,6 +153,79 @@ class DurablePublicationTests(unittest.TestCase):
         self.assertEqual(error.exception.code, "PUBLICATION_FAILURE")
         self.assertFalse((PERSISTENT/"durable-publish-failure").exists())
         self.assertEqual(list(PERSISTENT.glob(".sr-stage-*")), [])
+
+    def test_manifest_digest_syntax(self):
+        source = self.source("source-bad-digest")
+        manifest = json.loads((source/"gallery-manifest.json").read_text())
+        manifest["files"][0]["sha256"] = "z" * 64
+        (source/"gallery-manifest.json").write_text(json.dumps(manifest))
+        with self.assertRaises(DurablePublicationError) as error:
+            publish_durable(source, PERSISTENT, "durable-bad-digest")
+        self.assertEqual(error.exception.code, "MANIFEST_MISMATCH")
+        self.assertFalse((PERSISTENT/"durable-bad-digest").exists())
+
+    def test_individual_file_policy_preflight(self):
+        source = self.source("source-file-limit")
+        manifest = json.loads((source/"gallery-manifest.json").read_text())
+        manifest["files"][0]["bytes"] = 16 * 1024 * 1024 + 1
+        (source/"gallery-manifest.json").write_text(json.dumps(manifest))
+        with self.assertRaises(DurablePublicationError) as error:
+            publish_durable(source, PERSISTENT, "durable-file-limit")
+        self.assertEqual(error.exception.code, "FILE_SIZE_LIMIT")
+        self.assertFalse((PERSISTENT/"durable-file-limit").exists())
+
+    def test_intermediate_source_symlink_rejected(self):
+        source = self.source("source-dir-symlink")
+        album = source/"album"
+        outside = Path(self.tmp.name)/"outside-album"
+        album.rename(outside)
+        album.symlink_to(outside, target_is_directory=True)
+        with self.assertRaises(DurablePublicationError) as error:
+            publish_durable(source, PERSISTENT, "durable-dir-symlink")
+        self.assertEqual(error.exception.code, "MANIFEST_MISMATCH")
+        self.assertFalse((PERSISTENT/"durable-dir-symlink").exists())
+
+    def test_destination_parent_symlink_rejected(self):
+        source = self.source("source-parent-symlink")
+        real = Path(self.tmp.name)/"real-persistent"
+        real.mkdir()
+        link = Path(self.tmp.name)/"persistent-link"
+        link.symlink_to(real, target_is_directory=True)
+        with self.assertRaises(DurablePublicationError) as error:
+            publish_durable(source, link, "durable-parent-symlink")
+        self.assertEqual(error.exception.code, "INVALID_DESTINATION")
+        self.assertFalse((real/"durable-parent-symlink").exists())
+
+    def test_directory_objects_count_toward_policy(self):
+        source = Path(self.tmp.name)/"manual-source"
+        target = source/"a"/"b"/"payload"
+        target.parent.mkdir(parents=True)
+        payload = b"x"
+        target.write_bytes(payload)
+        manifest = {
+            "schema": 1,
+            "manifest": {"path": "gallery-manifest.json"},
+            "files": [{"path": "a/b/payload", "bytes": 1,
+                       "sha256": hashlib.sha256(payload).hexdigest()}],
+        }
+        (source/"gallery-manifest.json").write_text(json.dumps(manifest))
+        with mock.patch("durable_publication.MAX_INODES", 4):
+            with self.assertRaises(DurablePublicationError) as error:
+                publish_durable(source, PERSISTENT, "durable-object-limit")
+        self.assertEqual(error.exception.code, "FILE_COUNT_LIMIT")
+
+    def test_post_rename_fsync_reports_published_state(self):
+        source = self.source("source-fsync-state")
+        with mock.patch("durable_publication._fsync_parent", side_effect=OSError("injected fsync failure")):
+            with self.assertRaises(DurablePublicationError) as error:
+                publish_durable(source, PERSISTENT, "durable-fsync-state")
+        self.assertEqual(error.exception.code, "PUBLISHED_DURABILITY_UNCERTAIN")
+        self.assertEqual(error.exception.published_path, PERSISTENT/"durable-fsync-state")
+        published = PERSISTENT/"durable-fsync-state"
+        self.created.append(published)
+        self.assertTrue((published/"gallery-manifest.json").is_file())
+        self.assertEqual(list(PERSISTENT.glob(".sr-stage-*")), [])
+
 
 if __name__=="__main__":
     unittest.main(verbosity=2)

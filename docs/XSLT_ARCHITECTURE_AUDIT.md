@@ -2,41 +2,55 @@
 
 ## Source and processor
 
-- Source: `SimpleRounded/template.xsl` (23,017 bytes), unchanged from upstream.
-- Declared version: XSLT 1.0.
-- Namespace: EXSLT common, `http://exslt.org/common`.
-- Multi-document output: `exsl:document`.
-- Output serialization: XML/XHTML 1.0 Strict, UTF-8, media type `text/html`.
-- Verified CLI processor: `xsltproc`, libxslt 1.1.39, libxml 2.9.14, libexslt 0.8.21, Ubuntu 24.04 GitHub runner.
+- Source: SimpleRounded/template.xsl (23,017 bytes), byte-identical to upstream master.
+- Declared language: XSLT 1.0.
+- Extension namespace: EXSLT common, http://exslt.org/common.
+- Multi-document writer: exsl:document.
+- Primary output: XML/XHTML 1.0 Strict, UTF-8, media type text/html.
+- Tested toolchain: Ubuntu 24.04, xsltproc, libxml 2.9.14, libxslt 1.1.39, libexslt 0.8.21.
 
-The independent EXSLT probe generated a secondary file with `exsl:document`. The original stylesheet also executed successfully for all 50 synthetic fixture transformations.
+The stylesheet parsed and executed for 50/50 synthetic fixture transformations. An independent exsl:document capability probe generated a secondary output file. The validation harness pre-creates required output directories; the stylesheet does not create the directory structure.
 
-## Templates and control flow
+## Named templates and control flow
 
-Named/matched templates observed:
+Observed templates:
+- head
+- / (root)
+- collectionOverviewPage
+- collectionOverviewListItem
+- pageLink
+- imagePage
+- collectionListPage
+- collectionListItem
+- cssstyle
 
-- `head`
-- `/`
-- `collectionOverviewPage`
-- `collectionOverviewListItem`
-- `pageLink`
-- `imagePage`
-- `collectionListPage`
-- `collectionListItem`
-- `cssstyle`
-
-The root template selects single-collection overview output or multi-collection list output, then emits `SimpleRounded/layout.css`. Recursive named templates implement image and collection pagination. Image pages are separate EXSLT documents.
+The root template selects a single-collection overview or a collection list. It subsequently emits SimpleRounded/layout.css. Recursive named templates implement collection and image pagination. Image detail pages and collection overviews are emitted as EXSLT secondary documents.
 
 ## Parameter contract
 
-The stylesheet references ten KIPI configuration values and four localization values. The desktop file defines the ten configuration entries. The harness passes these values to `xsltproc` using `--stringparam`; this verifies standalone processor behavior, not how a KIPI host supplies them.
+The original desktop file defines ten user configuration entries. The stylesheet also consumes four localization values:
+- i18nOriginalImage
+- i18nNext
+- i18nPrevious
+- i18nCollectionList
 
-## Output side effects
+The standalone harness asserts parameter names/types/defaults and thumbnail range, and invokes xsltproc with explicit string parameters. This does not verify KIPI host injection or real exporter defaults. See KIPI_CONFIGURATION_REFERENCE.md and KIPI_INTEGRATION_STATUS.md.
 
-The harness pre-creates the output directories expected by `exsl:document`. Directory creation is not performed by the stylesheet. The caller/exporter must prepare collection and `SimpleRounded` directories.
+## Output paths and side effects
 
-## Risks retained in the frozen baseline
+EXSLT destination values are derived from XML collection/image filename fields and a fixed stylesheet path. The caller must prepare collection and SimpleRounded directories. The CSS writer replaces an existing destination file. These side effects are important because the XML filenames are untrusted in the tested security model.
 
-The stylesheet builds EXSLT output paths from XML `fileName` values, writes CSS to a fixed path, and emits the supplied `homepageUrl` into a link. Controlled tests confirmed path traversal, output overwrite, and unsafe URL-scheme behavior. See [Security Audit](SECURITY_AUDIT.md).
+## Confirmed baseline defects and risks
 
-No XSLT source changes were made in Phase 1 Revision 1.
+- Empty collection count produces numberOfListPages=0; collectionListPage enters the pagination block because it tests !=1 and writes a link to CollectionsPage2.html, while the recursive page condition does not write the page. Five repeated XFAILs are reported; details in EMPTY_GALLERY_REGRESSION.md.
+- XML-controlled relative and absolute EXSLT destinations write outside the requested gallery output root.
+- Existing SimpleRounded/layout.css can be overwritten.
+- Local external general and parameter entities are resolved under the tested parser path. --nonet blocks network retrieval only; it does not prevent local file entity resolution.
+- The homepage URL value is emitted into href without an allowlist.
+- The tested metadata payload was escaped in text context; this does not establish safety for all XSLT output contexts.
+
+See SECURITY_AUDIT.md for evidence and limitations.
+
+## Phase 1 status
+
+No application XSLT changes were made. Phase 1 records the original behavior and prepares reproducible tests; remediation is assigned to Phases 3, 7 and 8. Full KIPI host integration remains blocked and is not claimed.

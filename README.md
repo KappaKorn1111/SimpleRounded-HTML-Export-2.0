@@ -19,4 +19,4 @@ bash scripts/validate.sh
 
 The harness executes ten checked-in synthetic XML fixtures against the original stylesheet, validates generated output references, captures repeated performance measurements, and runs controlled security probes. Synthetic fixtures are not actual digiKam/KIPI exports.
 
-**Current gate:** Phase 1 remains NEEDS REVISION. The empty-gallery case emits a dangling pagination link; security and WCAG findings are documented. No Phase 2 work is authorized yet.
+**Phase 1 gate:** PASS — the Revision 2 audit is complete and Phase 2 is authorized. The original empty-gallery defect, security findings, accessibility failures, runner toolchain risks and blocked legacy KIPI host integration remain explicitly documented and are not claimed fixed. Phase 2 proceeds on a separate branch; PR #1 remains draft and unmerged.

@@ -267,7 +267,24 @@ def main():
             "destination_within_disposable_test_root": escaped_file.is_relative_to(work),
         }
         if escaped:
-            report["confirmed_findings"].append({"id":"SEC-04","finding":"EXSLT relative output path traversal","severity":"High","mitigation_tested":"None in original baseline","remediation_phase":8})
+            report["confirmed_findings"].append({"id":"SEC-04","finding":"EXSLT relative output path traversal","severity":"High","mitigation_tested":"--nowrite is tested separately as an XSLT output-write restriction","remediation_phase":8})
+
+        # Test libxslt's --nowrite XSLT security restriction against a fresh secondary destination.
+        nowrite_xml = work / "traversal-nowrite.xml"
+        baseline.create_fixture(nowrite_xml, [("Traversal", "../outside-nowrite", 1, {})])
+        nowrite_dir = work / "outside-nowrite"
+        nowrite_dir.mkdir()
+        nowrite_root = work / "traversal-nowrite-output"
+        make_outdir(nowrite_root, "../outside-nowrite")
+        nowrite_result = run_xslt(nowrite_xml, nowrite_root, extra_args=("--nowrite",))
+        nowrite_secondary = nowrite_dir / "image-001.svg.html"
+        report["probes"]["xsltproc_nowrite_restriction"] = {
+            "status": "BLOCKED_SECONDARY_WRITE" if not nowrite_secondary.exists() else "WRITE_NOT_BLOCKED",
+            "result": nowrite_result,
+            "secondary_exslt_output_created": nowrite_secondary.exists(),
+            "primary_output_created": (nowrite_root / "index.html").exists(),
+            "compatibility_note": "--nowrite is a coarse restriction that may prevent required EXSLT gallery pages; the test records the trade-off rather than claiming it is a drop-in safe mode.",
+        }
 
         # Absolute EXSLT output path using a collection filename; output is still under temp.
         absolute_dir = work / "absolute-destination"
@@ -305,7 +322,39 @@ def main():
             "test_file_disposable": True,
         }
         if overwritten:
-            report["confirmed_findings"].append({"id":"SEC-06","finding":"EXSLT overwrites existing generated CSS output","severity":"Medium","mitigation_tested":"No collision policy in original baseline","remediation_phase":8})
+            report["confirmed_findings"].append({"id":"SEC-06","finding":"EXSLT overwrites existing generated CSS output","severity":"Medium","mitigation_tested":"--nowrite restriction tested separately; original default invocation still overwrites","remediation_phase":8})
+
+        # Confirm --nowrite prevents the stylesheet from replacing the CSS sentinel.
+        css.write_text("DISPOSABLE-NOWRITE-SENTINEL", encoding="utf-8")
+        nowrite_overwrite_result = run_xslt(overwrite_xml, overwrite_out, extra_args=("--nowrite",))
+        nowrite_preserved = css.is_file() and "DISPOSABLE-NOWRITE-SENTINEL" in css.read_text(encoding="utf-8")
+        report["probes"]["xsltproc_nowrite_overwrite_protection"] = {
+            "status": "BLOCKED_OVERWRITE" if nowrite_preserved else "OVERWRITE_NOT_BLOCKED",
+            "result": nowrite_overwrite_result,
+            "sentinel_preserved": nowrite_preserved,
+        }
+
+        # Image filename traversal: full/@fileName is also an XML-controlled EXSLT destination.
+        image_path_xml = work / "image-filename-traversal.xml"
+        baseline.create_fixture(image_path_xml, [("ImagePath", "one", 1, {})])
+        tree = ET.parse(image_path_xml)
+        tree.find(".//full").set("fileName", "../../outside/image-filename-escape")
+        tree.find(".//thumbnail").set("fileName", "../../outside/thumb-filename-escape.svg")
+        tree.write(image_path_xml, encoding="utf-8", xml_declaration=True)
+        image_path_out = work / "image-filename-output"
+        make_outdir(image_path_out, "one")
+        image_path_escape_root = work / "outside"
+        image_path_escape_root.mkdir(exist_ok=True)
+        image_path_result = run_xslt(image_path_xml, image_path_out)
+        image_path_escaped_file = image_path_escape_root / "image-filename-escape.html"
+        index_html = (image_path_out / "index.html").read_text(encoding="utf-8", errors="replace")
+        report["probes"]["image_filename_path_traversal"] = {
+            "status": "CONFIRMED" if image_path_escaped_file.is_file() else "NOT_REPRODUCED",
+            "result": image_path_result,
+            "wrote_outside_gallery_root": image_path_escaped_file.is_file(),
+            "destination_within_disposable_test_root": image_path_escaped_file.is_relative_to(work),
+            "untrusted_thumbnail_reference_emitted": "../../outside/thumb-filename-escape.svg" in index_html,
+        }
 
         # Unwritable output directory. Test as current runner identity, no real files.
         readonly_xml = work / "readonly.xml"

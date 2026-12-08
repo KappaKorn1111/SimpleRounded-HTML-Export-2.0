@@ -21,59 +21,67 @@ DEFAULTS = dict(titlebar="Gallery", thumbnailsPerPage="15", homepage="", homepag
                 i18nPrevious="Previous", i18nOriginalImage="Original image")
 DEFAULTS["content-bgc"] = "#d8ffd3"
 
+class ExportError(ValueError):
+    def __init__(self, code, detail):
+        self.code = code
+        super().__init__(detail)
+
 class DenyResolver(etree.Resolver):
     def resolve(self, url, public_id, context):
-        raise ValueError("External resource denied")
+        raise ExportError("EXTERNAL_RESOURCE", "External resource denied")
 
 def parse(data):
     if len(data) > 16 * 1024 * 1024:
-        raise ValueError("XML size limit exceeded")
+        raise ExportError("INPUT_LIMIT", "XML size limit exceeded")
     parser = etree.XMLParser(resolve_entities=False, load_dtd=False, no_network=True,
                              huge_tree=False, recover=False)
     parser.resolvers.add(DenyResolver())
-    root = etree.fromstring(data, parser)
+    try:
+        root = etree.fromstring(data, parser)
+    except etree.XMLSyntaxError as exc:
+        raise ExportError("INVALID_XML", str(exc)) from exc
     if root.getroottree().docinfo.doctype:
-        raise ValueError("DTD forbidden")
+        raise ExportError("DTD", "DTD forbidden")
     return root
 
 def path_parts(value, nested=False):
     if not value or any(c in value for c in "\\:%?#") or any(ord(c)<32 or ord(c)==127 for c in value):
-        raise ValueError("Unsafe path")
+        raise ExportError("INVALID_PATH", "Unsafe path")
     if nested and value.startswith("./"):
         value = value[2:]
     parts = value.split("/")
     if any(p in ("", ".", "..") or p.endswith((".", " ")) for p in parts) or (not nested and len(parts)!=1):
-        raise ValueError("Unsafe path")
+        raise ExportError("INVALID_PATH", "Unsafe path")
     return parts
 
 def validate(root, params):
     if root.tag != "collections":
-        raise ValueError("Invalid gallery root")
+        raise ExportError("INVALID_XML", "Invalid gallery root")
     if not re.fullmatch(r"[0-9]{1,2}", params["thumbnailsPerPage"]) or not 1 <= int(params["thumbnailsPerPage"]) <= 75:
-        raise ValueError("Invalid page size")
+        raise ExportError("INVALID_PARAMETER", "Invalid page size")
     for k in ("background","navigationColor","urlColor","listBackground","thumbBorderColor","content-bgc"):
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", params[k]):
-            raise ValueError("Invalid color")
+            raise ExportError("INVALID_PARAMETER", "Invalid color")
     url = params["homepageUrl"]
     if url:
         u = urlsplit(url)
         if u.scheme not in ("http","https") or not u.hostname or u.username or u.password or any(c.isspace() or ord(c)<32 or c=="\\" for c in url):
-            raise ValueError("Unsafe homepage URL")
+            raise ExportError("INVALID_URL", "Unsafe homepage URL")
     dirs = set()
     for collection in root.findall("collection"):
         names = collection.findall("fileName")
         if len(names)!=1:
-            raise ValueError("Invalid collection filename")
+            raise ExportError("INVALID_PATH", "Invalid collection filename")
         slug = path_parts(names[0].text or "")[0]
         if slug.casefold() in dirs or slug.casefold() in ("simplerounded","index.html"):
-            raise ValueError("Collection collision")
+            raise ExportError("COLLISION", "Collection collision")
         dirs.add(slug.casefold())
         pages = set()
         for image in collection.findall("image"):
             for tag in ("full","thumbnail","original"):
                 nodes = image.findall(tag)
                 if len(nodes)>1 or (tag!="original" and len(nodes)!=1):
-                    raise ValueError("Invalid media element")
+                    raise ExportError("INVALID_XML", "Invalid media element")
                 if not nodes:
                     continue
                 node = nodes[0]
@@ -84,14 +92,14 @@ def validate(root, params):
                 if tag=="full":
                     page = "/".join(parts).casefold()+".html"
                     if page in pages:
-                        raise ValueError("Image page collision")
+                        raise ExportError("COLLISION", "Image page collision")
                     pages.add(page)
                 for dim in ("width","height"):
                     if not re.fullmatch(r"[0-9]{1,6}", node.get(dim,"")):
-                        raise ValueError("Invalid image dimension")
+                        raise ExportError("INVALID_PARAMETER", "Invalid image dimension")
     # Reject unexpected nested collection/image elements used by global XPath.
     if len(root.xpath("//collection")) != len(root.findall("collection")) or len(root.xpath("//image")) != sum(len(c.findall("image")) for c in root.findall("collection")):
-        raise ValueError("Unexpected gallery structure")
+        raise ExportError("INVALID_XML", "Unexpected gallery structure")
 
 def export(data, parent, params=None):
     """Return a fresh export directory under a trusted, caller-selected parent.
@@ -100,9 +108,9 @@ def export(data, parent, params=None):
     """
     params = {**DEFAULTS, **(params or {})}
     if set(params) != set(DEFAULTS):
-        raise ValueError("Unknown parameter")
+        raise ExportError("INVALID_PARAMETER", "Unknown parameter")
     if len(data) > 16*1024*1024:
-        raise ValueError("XML size limit exceeded")
+        raise ExportError("INPUT_LIMIT", "XML size limit exceeded")
     out = Path(tempfile.mkdtemp(prefix="gallery-", dir=Path(parent).resolve(strict=True)))
     try:
         (out/"SimpleRounded").mkdir()
@@ -113,9 +121,12 @@ def export(data, parent, params=None):
                                 input=payload, text=True, cwd=out,
                                 capture_output=True, timeout=30, close_fds=True)
         if result.returncode:
-            raise RuntimeError("Restricted transformation failed: " + result.stderr[-2000:])
+            if result.returncode == 42:
+                error = json.loads(result.stderr)
+                raise ExportError(error["code"], error["detail"])
+            raise RuntimeError("Worker initialization or execution failed: " + result.stderr[-2000:])
         if sum(p.stat().st_size for p in out.rglob("*") if p.is_file()) > 128*1024*1024:
-            raise ValueError("Output volume limit exceeded")
+            raise ExportError("OUTPUT_LIMIT", "Output volume limit exceeded")
         return out
     except BaseException:
         shutil.rmtree(out)
@@ -131,9 +142,9 @@ def worker():
     deny_sockets()
     payload = json.load(sys.stdin)
     root = parse(base64.b64decode(payload["xml"], validate=True))
-    validate(root, payload["params"])
     if len(root.xpath("//image")) > 5000 or len(root.findall("collection")) > 500:
-        raise ValueError("Gallery size limit exceeded")
+        raise ExportError("GALLERY_LIMIT", "Gallery size limit exceeded")
+    validate(root, payload["params"])
     for c in root.findall("collection"):
         base = Path(c.findtext("fileName"))
         base.mkdir()
@@ -149,7 +160,11 @@ def worker():
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--worker"]:
-        worker()
+        try:
+            worker()
+        except ExportError as exc:
+            print(json.dumps({"code": exc.code, "detail": str(exc)}), file=sys.stderr)
+            sys.exit(42)
         sys.exit(0)
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("xml", type=Path)

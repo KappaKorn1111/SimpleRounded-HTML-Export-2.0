@@ -307,7 +307,7 @@ def security_probes(xsltproc, work):
     (work / "outside").mkdir()
     prepare_output(traversal_out, traversal_defs)
     result, _, _ = run_transform(xsltproc, traversal_xml, traversal_out, PARAMS, work / "traversal.rss")
-    escaped = (work / "outside" / "image-001.jpg.html").is_file()
+    escaped = (work / "outside" / "image-001.svg.html").is_file()
     findings["path_traversal"] = "CONFIRMED: collection fileName ../outside caused exsl:document to write outside the gallery output root" if result.returncode == 0 and escaped else "not reproduced by controlled traversal probe"
 
     # URL scheme injection probe using the original unmodified stylesheet.
@@ -439,7 +439,7 @@ def main():
 
         # Confirm metadata is escaped by the XML serializer: the hostile text
         # remains text and does not become a new executable element.
-        special_page = work / "special-metadata-run-1" / "special" / "image-001.jpg.html"
+        special_page = work / "special-metadata-run-1" / "special" / "image-001.svg.html"
         rendered = special_page.read_text(encoding="utf-8")
         if "<tag>" in rendered or "<special>" in rendered:
             raise AssertionError("metadata markup was emitted as raw HTML")

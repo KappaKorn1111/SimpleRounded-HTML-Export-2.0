@@ -79,11 +79,11 @@ def make_image(index: int, *, unicode_name=False, missing_metadata=False,
     title = f'Image & <special> "{index}' if special else name
     description = 'Quotes " & <tag> > apostrophe\'s' if special else (
         "" if missing_metadata else f"Fixture image {index}")
-    full_name = f"media/{name}" if relative else name
-    thumb_name = f"thumbs/thumb_{name}" if relative else f"thumb_{name}"
+    full_name = f"./{name}" if relative else name
+    thumb_name = f"./thumb_{name}" if relative else f"thumb_{name}"
     if missing_media:
-        full_name = f"missing/{name}"
-        thumb_name = f"missing/thumb_{name}"
+        full_name = name
+        thumb_name = f"thumb_{name}"
     image = ET.Element("image")
     ET.SubElement(image, "title").text = title
     if not missing_metadata:

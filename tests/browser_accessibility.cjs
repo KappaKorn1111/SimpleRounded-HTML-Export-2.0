@@ -95,6 +95,30 @@ async function main() {
     };
   });
 
+  // Run axe on the single-image detail page as well as the gallery index.
+  await page.goto(detailUrl, { waitUntil: "load" });
+  await page.addScriptTag({ path: axePath });
+  const detailAxe = await page.evaluate(async () => {
+    const result = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }
+    });
+    return {
+      violations: result.violations.map(v => ({
+        id: v.id, impact: v.impact, help: v.help,
+        nodes: v.nodes.map(n => ({ target: n.target, failureSummary: n.failureSummary, html: n.html.slice(0, 500) }))
+      })),
+      passes: result.passes.length,
+      incomplete: result.incomplete.map(v => ({ id: v.id, impact: v.impact, help: v.help }))
+    };
+  });
+  results.axe.detail_page = {
+    violation_count: detailAxe.violations.length,
+    violations: detailAxe.violations,
+    passed_rule_count: detailAxe.passes,
+    incomplete_rule_count: detailAxe.incomplete.length,
+    incomplete_rules: detailAxe.incomplete
+  };
+
   for (const width of viewports) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(indexUrl, { waitUntil: "load" });
@@ -126,6 +150,25 @@ async function main() {
     if (width === 1440) {
       await page.screenshot({ path: path.resolve("artifacts/accessibility-detail-1440.png"), fullPage: true });
     }
+  }
+
+  // Simulate 200% and 400% browser zoom scaling on a detail page.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(detailUrl, { waitUntil: "load" });
+  results.zoom = [];
+  for (const zoom of [200, 400]) {
+    const metrics = await page.evaluate(value => {
+      document.documentElement.style.zoom = String(value) + "%";
+      return {
+        zoom_percent: value,
+        viewport: window.innerWidth,
+        document_scroll_width: document.documentElement.scrollWidth,
+        horizontal_overflow: document.documentElement.scrollWidth > window.innerWidth,
+        body_scroll_width: document.body.scrollWidth
+      };
+    }, zoom);
+    results.zoom.push(metrics);
+    await page.evaluate(() => { document.documentElement.style.zoom = "100%"; });
   }
 
   await page.setViewportSize({ width: 1024, height: 768 });

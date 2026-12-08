@@ -14,23 +14,21 @@ The target remains at least a 1.58× weighted engineering score relative to the 
 
 For resource metrics, a lower value is better. Reliability is the proportion of required output assertion groups that pass. A known expected baseline defect remains visible and is not relabelled as a pass.
 
-## Original baseline
+## Latest original baseline
 
-The original stylesheet completed 50/50 transformations over ten synthetic XML scenarios, five repetitions each. Output assertion success was 45/50 (90%); the remaining five exact empty-gallery CollectionsPage2.html failures are XFAIL.
+Run 48116763184 (run number 151), artifact ID 16191928274:
+- 50/50 successful transformations.
+- 45/50 output assertion groups passed (90%).
+- Five exact empty-gallery failures are XFAIL; zero unexpected assertion failures.
+- Pooled median wall time: 4.965 ms.
+- Pooled median peak RSS: 7,618 KiB.
+- Per-fixture timing, RSS, generated file counts, output bytes and assertion statuses are retained in baseline-report.json.
 
-Latest raw-sample run 48115170574 / artifact 16193730629 recorded:
-- Pooled median wall time: 3.063 ms.
-- Pooled median peak RSS: 7,730 KiB.
-- Transformation success: 100%.
-- Output assertion success: 90%.
-- Five expected failures; zero unexpected failures.
-- Raw timing, RSS, output file/byte counts, and per-run assertion status are retained in baseline-report.json.
+Separate bounded stress values:
+- 1,000 images: 0.38740 s, 12,656 KiB peak RSS.
+- 5,000 images: 7.07622 s, 34,056 KiB peak RSS.
 
-The separate bounded stress test recorded:
-- 1,000 images: 0.21127 s, 12,916 KiB peak RSS.
-- 5,000 images: 4.09195 s, 34,220 KiB peak RSS.
-
-The stress figures are not pooled into the 50-run median.
+Stress figures are not pooled into the 50-run benchmark median.
 
 ## Measurement rules
 
@@ -38,6 +36,6 @@ The stress figures are not pooled into the 50-run median.
 - Publish raw samples, medians, sample counts, tool versions, output manifests and uncertainty.
 - Keep transformation completion separate from functional output correctness.
 - Use a defined, repeatable browser rendering timing protocol for the browser metric.
-- A reliability regression blocks release regardless of a weighted score.
+- Reliability regression blocks release regardless of a weighted score.
 - Do not claim the 58% target until all five metrics are measured and the predeclared aggregate formula produces at least 1.58×.
 - Do not compare synthetic baseline inputs to actual KIPI output and call them like-for-like.

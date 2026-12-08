@@ -1,0 +1,234 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+mkdir -p "$ROOT/artifacts"
+docker run --rm --shm-size=256m \
+  -v "$ROOT:/workspace:ro" \
+  -v "$ROOT/artifacts:/artifacts" \
+  opensuse/leap:15.0 bash -lc '
+set -euo pipefail
+export LANG=C.UTF-8
+zypper --non-interactive rr -a >/dev/null 2>&1 || true
+zypper --non-interactive ar -G https://download.opensuse.org/distribution/leap/15.0/repo/oss/ leap15-oss
+zypper --non-interactive refresh
+zypper --non-interactive --no-gpg-checks install --no-recommends \
+  digikam kipi-plugins libxml2 libxslt1 xorg-x11-server dbus-1-x11 \
+  python3 xdotool >/tmp/legacy-install.log
+command -v showfoto >/dev/null
+command -v Xvfb >/dev/null
+command -v xdotool >/dev/null
+
+export XDG_DATA_HOME=/tmp/legacy-xdg-data
+export XDG_CONFIG_HOME=/tmp/legacy-xdg-config
+export XDG_CACHE_HOME=/tmp/legacy-xdg-cache
+export XDG_RUNTIME_DIR=/tmp/legacy-runtime
+mkdir -p "$XDG_DATA_HOME/digikam/themes/SimpleRounded" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR"
+chmod 700 "$XDG_RUNTIME_DIR"
+
+THEME="$XDG_DATA_HOME/digikam/themes/SimpleRounded"
+cp /workspace/SimpleRounded/SimpleRounded.desktop "$THEME/SimpleRounded.desktop"
+cp /workspace/SimpleRounded/niftyCorners.css "$THEME/niftyCorners.css"
+cp /workspace/SimpleRounded/niftycube.js "$THEME/niftycube.js"
+if test -f /workspace/SimpleRounded/preview.png; then
+  cp /workspace/SimpleRounded/preview.png "$THEME/preview.png"
+elif test -f /usr/share/digikam/themes/simplerounded/preview.png; then
+  cp /usr/share/digikam/themes/simplerounded/preview.png "$THEME/preview.png"
+fi
+
+mkdir -p /tmp/legacy-input
+python3 - <<"PY"
+import base64
+from pathlib import Path
+# Valid 1x1 PNG. Four filenames, including Unicode and a space, exercise host path handling.
+png=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=")
+root=Path("/tmp/legacy-input")
+for name in ("alpha.png","beta space.png","gamma.png","unicodé-δ.png"):
+    (root/name).write_bytes(png)
+PY
+
+write_config() {
+  local dest="$1"
+  cat >"$XDG_CONFIG_HOME/digikamrc" <<EOF
+[general]
+theme=SimpleRounded.desktop
+useOriginalImageAsFullImage=false
+fullResize=true
+fullSize=640
+fullFormat=1
+fullQuality=90
+copyOriginalImage=true
+thumbnailSize=120
+thumbnailFormat=1
+thumbnailQuality=90
+thumbnailSquare=true
+destUrl=file://$dest
+openInBrowser=0
+imageSelectionTitle=Legacy Host Unicode Δ
+
+[Theme SimpleRounded.desktop]
+titlebar=Legacy Host Gallery
+thumbnailsPerPage=2
+homepage=Home
+homepageUrl=https://example.invalid/
+background=#3e674c
+content-bgc=#d8ffd3
+listBackground=#78ca97
+navigationColor=#a7dccf
+thumbBorderColor=#41696d
+urlColor=#519e64
+EOF
+}
+
+run_showfoto_gallery() {
+  local mode="$1" template="$2" dest="$3"
+  rm -rf "$dest"
+  cp "$template" "$THEME/template.xsl"
+  write_config "$dest"
+  rm -f /tmp/showfoto.log /tmp/xvfb.log
+  Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
+  local xvfb=$!
+  trap "kill $xvfb 2>/dev/null || true" RETURN
+  export DISPLAY=:99
+  sleep 1
+  dbus-run-session -- bash -lc "
+    export DISPLAY=:99 LANG=C.UTF-8 XDG_DATA_HOME=$XDG_DATA_HOME XDG_CONFIG_HOME=$XDG_CONFIG_HOME XDG_CACHE_HOME=$XDG_CACHE_HOME XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR
+    showfoto /tmp/legacy-input/alpha.png '/tmp/legacy-input/beta space.png' /tmp/legacy-input/gamma.png '/tmp/legacy-input/unicodé-δ.png' >/tmp/showfoto.log 2>&1 &
+    app=\$!
+    for i in \$(seq 1 60); do
+      win=\$(xdotool search --onlyvisible --name 'Show[Ff]oto' 2>/dev/null | head -1 || true)
+      test -n \"\$win\" && break
+      sleep 0.5
+    done
+    test -n \"\${win:-}\"
+    xdotool windowactivate --sync \"\$win\"
+    # Close possible startup dialogs without accepting destructive/default changes.
+    xdotool key Escape || true
+    sleep 0.5
+    xdotool key --window \"\$win\" alt+shift+h
+    for i in \$(seq 1 60); do
+      wiz=\$(xdotool search --onlyvisible --name 'Create HTML Gallery' 2>/dev/null | head -1 || true)
+      test -n \"\$wiz\" && break
+      sleep 0.5
+    done
+    test -n \"\${wiz:-}\"
+    xdotool windowactivate --sync \"\$wiz\"
+    for page in 1 2 3 4 5 6; do
+      xdotool key --window \"\$wiz\" alt+n
+      sleep 0.8
+    done
+    for i in \$(seq 1 120); do
+      test -s '$dest/index.html' && test -s '$dest/gallery.xml' && break
+      sleep 0.5
+    done
+    test -s '$dest/index.html'
+    test -s '$dest/gallery.xml'
+    kill \$app 2>/dev/null || true
+    wait \$app 2>/dev/null || true
+  "
+  kill "$xvfb" 2>/dev/null || true
+  wait "$xvfb" 2>/dev/null || true
+
+  python3 - "$mode" "$dest" <<"PY"
+import json,sys
+from pathlib import Path
+import xml.etree.ElementTree as ET
+mode=sys.argv[1]; root=Path(sys.argv[2])
+xml=ET.parse(root/"gallery.xml").getroot()
+images=xml.findall(".//image")
+refs=[]
+for image in images:
+    for tag in ("full","thumbnail","original"):
+        node=image.find(tag)
+        if node is not None and node.get("fileName"):
+            refs.append((tag,node.get("fileName")))
+missing=[]
+collection=xml.find("./collection")
+slug=collection.findtext("fileName") if collection is not None else None
+for tag,ref in refs:
+    p=root/slug/ref if slug else root/ref
+    if not p.exists(): missing.append(str(p.relative_to(root)))
+html=list(root.rglob("*.html"))
+report={
+ "mode":mode,
+ "gallery_xml":str(root/"gallery.xml"),
+ "collections":len(xml.findall("collection")),
+ "images":len(images),
+ "collection_slug":slug,
+ "html_files":sorted(str(p.relative_to(root)) for p in html),
+ "theme_copy_exists":(root/"SimpleRounded/template.xsl").is_file(),
+ "layout_css_exists":(root/"SimpleRounded/layout.css").is_file(),
+ "secondary_output_count":max(0,len(html)-1),
+ "media_refs":refs,
+ "missing_media_refs":missing,
+ "pagination_present":any("Page2.html" in str(p) for p in html),
+ "unicode_or_space_input_seen":any((" " in r or any(ord(c)>127 for c in r)) for _,r in refs),
+}
+assert report["images"]==4, report
+assert report["theme_copy_exists"] and report["layout_css_exists"], report
+assert report["secondary_output_count"]>=4, report
+assert report["pagination_present"], report
+assert not missing, report
+Path(f"/artifacts/legacy-host-{mode}.json").write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n")
+print(json.dumps(report,indent=2,ensure_ascii=False))
+PY
+}
+
+run_showfoto_gallery original /workspace/SimpleRounded/template.xsl /tmp/out-original
+run_showfoto_gallery hardened /workspace/SimpleRounded/template-hardened.xsl /tmp/out-hardened
+
+python3 - <<"PY"
+import configparser, hashlib, json, os, re, subprocess
+from pathlib import Path
+desktop=Path("/tmp/legacy-xdg-data/digikam/themes/SimpleRounded/SimpleRounded.desktop")
+cp=configparser.ConfigParser(interpolation=None)
+cp.optionxform=str
+cp.read(desktop,encoding="utf-8")
+params=[]
+for section in cp.sections():
+    prefix="X-HTMLExport Parameter "
+    if section.startswith(prefix):
+        params.append({
+          "name":section[len(prefix):],
+          "type":cp[section].get("Type"),
+          "default":cp[section].get("Default",""),
+          "min":cp[section].get("Min"),
+          "max":cp[section].get("Max")
+        })
+packages={}
+for line in subprocess.check_output(["rpm","-qa","--qf","%{NAME}=%{VERSION}-%{RELEASE}\\n"],text=True).splitlines():
+    if re.search(r"^(digikam|showfoto|kipi-plugins|libKF5Kipi|libkipi|libxml2|libxslt)",line,re.I):
+        k,v=line.split("=",1); packages[k]=v
+original=json.loads(Path("/artifacts/legacy-host-original.json").read_text())
+hardened=json.loads(Path("/artifacts/legacy-host-hardened.json").read_text())
+report={
+ "distribution":"openSUSE Leap 15.0",
+ "packages":packages,
+ "digikam_version":subprocess.run(["digikam","--version"],text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,env={**os.environ,"QT_QPA_PLATFORM":"offscreen"}).stdout.strip(),
+ "showfoto_version":subprocess.run(["showfoto","--version"],text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,env={**os.environ,"QT_QPA_PLATFORM":"offscreen"}).stdout.strip(),
+ "theme_directory":"/tmp/legacy-xdg-data/digikam/themes/SimpleRounded",
+ "theme_internal_name":"SimpleRounded.desktop",
+ "theme_parameter_contract":params,
+ "original":original,
+ "hardened":hardened,
+ "output_structure_compatible":(
+   original["images"]==hardened["images"] and
+   original["collections"]==hardened["collections"] and
+   original["pagination_present"]==hardened["pagination_present"] and
+   original["secondary_output_count"]==hardened["secondary_output_count"]
+ ),
+ "host_security":{
+   "standalone_sandbox_invoked":False,
+   "xml_parser":"digiKam 5.9 GalleryGenerator uses xmlParseFile",
+   "xslt_parser":"digiKam 5.9 GalleryGenerator uses xsltParseStylesheetFile",
+   "xslt_execution":"xsltApplyStylesheet with exsltRegisterAll",
+   "status":"LEGACY HOST EXECUTED; standalone security controls do not apply to this code path"
+ }
+}
+assert "5.9.0" in (report["digikam_version"]+" "+json.dumps(packages)), report
+assert report["output_structure_compatible"], report
+expected={"titlebar","thumbnailsPerPage","homepage","homepageUrl","background","content-bgc","listBackground","navigationColor","thumbBorderColor","urlColor"}
+assert {p["name"] for p in params}==expected, params
+Path("/artifacts/legacy-kipi-integration.json").write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n")
+print(json.dumps(report,indent=2,ensure_ascii=False))
+PY
+'

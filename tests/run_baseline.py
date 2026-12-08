@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 XSL = ROOT / "SimpleRounded" / "template.xsl"
 DESKTOP = ROOT / "SimpleRounded" / "SimpleRounded.desktop"
 SEED = ROOT / "tests" / "fixtures" / "xml" / "base-gallery.xml"
+IMAGE_FIXTURE = ROOT / "tests" / "fixtures" / "images" / "test-pattern.svg"
 REPEATS = 5
 
 PARAMS = {
@@ -75,7 +76,7 @@ def require(name: str) -> str:
 
 def make_image(index: int, *, unicode_name=False, missing_metadata=False,
                missing_media=False, relative=False, special=False):
-    name = "café-雪.jpg" if unicode_name else f"image-{index:03}.jpg"
+    name = "café-雪.svg" if unicode_name else f"image-{index:03}.svg"
     title = f'Image & <special> "{index}' if special else name
     description = 'Quotes " & <tag> > apostrophe\'s' if special else (
         "" if missing_metadata else f"Fixture image {index}")
@@ -129,6 +130,17 @@ def parse_parameters():
         raise AssertionError(f"KIPI parameter declaration mismatch: {names}")
     return names
 
+def expected_for(definitions):
+    expected = {"collections": [], "image_pages": [], "missing_resources": []}
+    for _, slug, count, options in definitions:
+        expected["collections"].append(slug)
+        for index in range(1, count + 1):
+            _, refs = make_image(index, **options)
+            expected["image_pages"].append(f"{slug}/{refs[0]}.html")
+            if options.get("missing_media"):
+                expected["missing_resources"].extend([f"{slug}/{refs[0]}", f"{slug}/{refs[1]}"])
+    return expected
+
 def create_fixture(xml_path: Path, definitions):
     root = ET.Element("collections")
     expected = {"collections": [], "image_pages": [], "missing_resources": []}
@@ -157,7 +169,7 @@ def prepare_output(outdir: Path, definitions):
                 if options.get("missing_media"):
                     continue
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(b"synthetic non-image placeholder; reference-path test only")
+                shutil.copy2(IMAGE_FIXTURE, target)
 
 def run_transform(xsltproc, xml, outdir, params, memory_file):
     command = [xsltproc, "--nonet"]
@@ -370,8 +382,10 @@ def main():
         failed_runs = []
         assertion_failures = []
         for name, definitions in scenarios().items():
-            xml = work / f"{name}.xml"
-            expected = create_fixture(xml, definitions)
+            xml = ROOT / "tests" / "fixtures" / "xml" / f"{name}.xml"
+            if not xml.is_file():
+                raise FileNotFoundError(f"checked-in fixture missing: {xml.relative_to(ROOT)}")
+            expected = expected_for(definitions)
             subprocess.run([xmllint, "--noout", "--nonet", str(xml)], check=True)
             runs = []
             for iteration in range(1, REPEATS + 1):

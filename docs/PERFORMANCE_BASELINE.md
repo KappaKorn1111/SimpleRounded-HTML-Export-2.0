@@ -1,60 +1,63 @@
 # Original performance baseline
 
-**Source under test:** original, unmodified SimpleRounded/template.xsl.  
+**Source:** original, unmodified SimpleRounded/template.xsl.  
 **Runner:** GitHub Actions ubuntu-24.04.  
 **Processor:** xsltproc, libxml 2.9.14, libxslt 1.1.39, libexslt 0.8.21.  
-**Method:** five transformations per each of ten synthetic XML scenarios (50 total). Python perf_counter measures transformation wall time; GNU /usr/bin/time records peak RSS in KiB. Generated file count, HTML bytes, CSS bytes and bundled JavaScript bytes are recorded separately.
+**Method:** five transformations for each of ten synthetic scenarios (50 total). Python perf_counter records wall time; GNU /usr/bin/time records peak RSS in KiB. Per-run output file count and HTML bytes are retained in baseline-report.json.
 
-## Latest completed baseline sample
+## Latest raw-sample benchmark
 
-Run 48111184110 (run number 84), commit ca27ab4c604743d3df45821a12a37ccc6270f307:
+Run 48115170574 (run number 134), artifact ID 16193730629:
 
 | Metric | Result |
 |---|---:|
 | Transformation invocations | 50 / 50 |
 | Transformation execution success | 100% |
-| Median wall time, pooled samples | 0.003442 s (3.442 ms) |
-| Median peak RSS, pooled samples | 7,768 KiB |
+| Pooled median wall time | 0.003063 s (3.063 ms) |
+| Pooled median peak RSS | 7,730 KiB |
 | Output assertion passes | 45 / 50 |
 | Output assertion success rate | 90% |
 | Expected failures | 5 — empty-gallery dangling CollectionsPage2.html |
 | Unexpected assertion failures | 0 |
-| Generated XHTML and CSS parser errors | 0 in the tested outputs |
+| Per-run PASS/XFAIL status | Retained for all 50 invocations |
+| Generated XHTML/CSS parser errors | 0 in the tested outputs |
 
-The baseline harness reports PASS_WITH_KNOWN_DEFECT. This status means all transformations ran, there were no unexpected failures, and the five exact empty-gallery failures were explicitly classified as XFAIL. It does not count those assertions as passed.
+The suite status is PASS_WITH_KNOWN_DEFECT. Transformation execution and output correctness are separate metrics. The five expected failures are preserved in both failure lists and are not counted as passed assertions.
 
-## Per-fixture measurements
+## Per-fixture medians
 
-Medians from the same latest run, five repetitions per fixture:
+Five repetitions per fixture on the same run:
 
-| Fixture | Median time (s) | Median peak RSS (KiB) | Files | HTML files | HTML bytes | CSS bytes | JS bytes |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Empty gallery | 0.003419 | 7,760 | 4 | 1 | 1,888 | 1,490 | 9,179 |
-| Single image | 0.003312 | 7,732 | 7 | 2 | 3,846 | 1,493 | 9,179 |
-| Multiple images (4) | 0.003645 | 7,716 | 16 | 5 | 10,293 | 1,493 | 9,179 |
-| Multiple collections (2) | 0.003933 | 7,892 | 21 | 8 | 16,331 | 1,493 | 9,179 |
-| Large pagination (76) | 0.009708 | 8,392 | 237 | 82 | 175,686 | 1,493 | 9,179 |
-| Unicode filenames | 0.003253 | 7,772 | 7 | 2 | 3,870 | 1,493 | 9,179 |
-| Special metadata | 0.003465 | 7,716 | 7 | 2 | 3,927 | 1,493 | 9,179 |
-| Missing metadata | 0.003413 | 7,760 | 7 | 2 | 3,863 | 1,493 | 9,179 |
-| Missing media | 0.003279 | 7,820 | 5 | 2 | 3,906 | 1,493 | 9,179 |
-| Relative ./ paths | 0.003378 | 7,768 | 10 | 3 | 6,046 | 1,493 | 9,179 |
+| Fixture | Median time (ms) | Median peak RSS (KiB) | Files | HTML files | HTML bytes |
+|---|---:|---:|---:|---:|---:|
+| Empty gallery | 2.967 | 7,724 | 4 | 1 | 1,888 |
+| Single image | 3.040 | 7,676 | 7 | 2 | 3,846 |
+| Multiple images (4) | 3.260 | 7,716 | 16 | 5 | 10,293 |
+| Multiple collections (2) | 3.460 | 7,872 | 21 | 8 | 16,331 |
+| Large pagination (76) | 8.992 | 8,324 | 237 | 82 | 175,686 |
+| Unicode filenames | 3.067 | 7,756 | 7 | 2 | 3,870 |
+| Special metadata | 3.034 | 7,684 | 7 | 2 | 3,927 |
+| Missing metadata | 3.014 | 7,704 | 7 | 2 | 3,863 |
+| Missing media | 3.034 | 7,716 | 5 | 2 | 3,906 |
+| Relative ./ media paths | 3.118 | 7,704 | 10 | 3 | 6,046 |
 
-## Bounded security/stress measurements
+Static generated assets were 1,490–1,493 bytes for layout.css and 9,179 bytes for niftycube.js in the sample output. Per-run records include exact byte counts and output manifests.
 
-The separate controlled security suite includes synthetic 1k and 5k image galleries under 60-second CPU, 512 MiB address-space, 64 MiB per-output-file and 120-second wall-clock limits. The most recent fully downloaded security report before the Trivy workflow change recorded:
+## Bounded security/stress tests
 
-| Synthetic input | Wall time | Peak RSS | Generated HTML files | Total HTML bytes | Result |
+The security suite separately generated 1,000-image and 5,000-image synthetic galleries under 60-second CPU, 512 MiB address-space, 64 MiB per-file and 120-second wall-clock limits.
+
+| Input | Wall time | Peak RSS | HTML files | HTML bytes | Result |
 |---:|---:|---:|---:|---:|---|
-| 1,000 images | 0.21610 s | 12,892 KiB | 1,014 | 2,207,041 | Success |
-| 5,000 images | 4.11013 s | 34,452 KiB | 5,067 | 11,209,727 | Success |
+| 1,000 images | 0.21127 s | 12,916 KiB | 1,014 | 2,207,041 | Success within limits |
+| 5,000 images | 4.09195 s | 34,220 KiB | 5,067 | 11,209,727 | Success within limits |
 
-These are bounded synthetic stress probes, not a claim of exhaustive resource-exhaustion resistance. Recheck the security report artifact for the final CI run, as hosted-runner timings vary.
+These bounded synthetic probes do not prove resistance to arbitrary resource-exhaustion input.
 
 ## Interpretation and constraints
 
-- Transformation success and output assertion success are separate metrics. The 50/50 transformations do not imply 50/50 correct galleries.
-- Hosted-runner CPU scheduling and memory accounting introduce variation. Earlier samples ranged around 3–5 ms median and 7.5–7.8 MiB peak RSS.
-- The checked-in fixtures are synthetic and are not actual KIPI exporter output.
-- No browser rendering performance baseline or real KIPI execution baseline exists.
-- No 58% improvement has been measured. Candidate and baseline runs must use identical fixtures, tool versions, runner images, command parameters, and assertion policy.
+- 50/50 successful transformations do not imply 50/50 correct outputs: only 45/50 output assertion groups passed.
+- Hosted-runner scheduling and memory accounting vary. The baseline is a reproducible sample, not a universal latency guarantee.
+- Inputs are synthetic, not actual digiKam/KIPI exporter outputs.
+- No browser rendering timing baseline or real-host performance measurement was made.
+- No 58% improvement has been measured. The target and comparison methodology are defined in IMPROVEMENT_METRICS.md.

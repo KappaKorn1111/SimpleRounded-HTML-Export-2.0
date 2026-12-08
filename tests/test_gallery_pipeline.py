@@ -182,6 +182,21 @@ class GalleryPipelineTests(unittest.TestCase):
             self.publish(data, "test-media-dir")
         self.assertEqual(rejection.exception.code, "OUTPUT_COLLISION")
 
+    def test_cli_complete_gallery(self):
+        data = self.xml()
+        self.prepare(data)
+        xml = Path(self.temp.name)/"input.xml"
+        xml.write_bytes(data)
+        command = [sys.executable, str(ROOT/"scripts/gallery_pipeline.py"),
+                   str(xml), str(QUOTA), "test-cli", str(self.media),
+                   "--param", "homepageUrl=https://example.invalid"]
+        result = subprocess.run(command, capture_output=True, text=True, check=True)
+        output = Path(result.stdout.strip())
+        self.outputs.append(output)
+        self.assertEqual(output, QUOTA/"test-cli")
+        self.assertTrue((output/"one/thumb_image-001.svg").is_file())
+        self.assertTrue((output/"gallery-manifest.json").is_file())
+
     def test_aggregate_quota_exhaustion(self):
         root = ET.Element("collections")
         collection = ET.SubElement(root,"collection")

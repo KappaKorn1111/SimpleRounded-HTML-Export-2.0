@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"scripts"))
-from secure_export import export, DEFAULTS
+from secure_export import export, DEFAULTS, ExportError
 import run_baseline as baseline
 
 class SecurityTests(unittest.TestCase):
@@ -18,21 +18,25 @@ class SecurityTests(unittest.TestCase):
         self.parent = Path(self.tmp.name)
         self.xml = (baseline.ROOT/"tests/fixtures/xml/single-image.xml").read_bytes()
 
-    def reject(self, data, params=None):
+    def reject(self, data, code, params=None):
         before = set(self.parent.iterdir())
-        with self.assertRaises((ValueError, RuntimeError)):
+        with self.assertRaises(ExportError) as error:
             export(data, self.parent, params)
+        self.assertEqual(error.exception.code, code)
         self.assertEqual(before, set(self.parent.iterdir()))
+
+    def test_valid_export(self):
+        self.assertTrue((export(self.xml,self.parent)/"index.html").is_file())
 
     def test_sec01(self):
         secret = self.parent/"secret"
         secret.write_text("private-canary")
-        self.reject(f'<!DOCTYPE collections [<!ENTITY x SYSTEM "{secret.as_uri()}">]><collections>&x;</collections>'.encode())
+        self.reject(f'<!DOCTYPE collections [<!ENTITY x SYSTEM "{secret.as_uri()}">]><collections>&x;</collections>'.encode(), "DTD")
 
     def test_sec02(self):
         dtd = self.parent/"external.dtd"
         dtd.write_text('<!ENTITY x "canary">')
-        self.reject(f'<!DOCTYPE collections [<!ENTITY % x SYSTEM "{dtd.as_uri()}">%x;]><collections/>'.encode())
+        self.reject(f'<!DOCTYPE collections [<!ENTITY % x SYSTEM "{dtd.as_uri()}">%x;]><collections/>'.encode(), "DTD")
 
     def test_sec03(self):
         with socket.socket() as listener:
@@ -40,7 +44,7 @@ class SecurityTests(unittest.TestCase):
             listener.listen()
             listener.settimeout(0.2)
             port = listener.getsockname()[1]
-            self.reject(f'<!DOCTYPE collections SYSTEM "http://127.0.0.1:{port}/test"><collections/>'.encode())
+            self.reject(f'<!DOCTYPE collections SYSTEM "http://127.0.0.1:{port}/test"><collections/>'.encode(), "DTD")
             with self.assertRaises(TimeoutError):
                 listener.accept()
 
@@ -70,14 +74,14 @@ for target in (outside, root/'link', root/'../escape'):
         self.assertFalse((self.parent/"escape").exists())
 
     def test_limits(self):
-        self.reject(b" "*(16*1024*1024+1))
-        self.reject(b"<collections>"+b"<collection><fileName>x</fileName></collection>"*501+b"</collections>")
+        self.reject(b" "*(16*1024*1024+1), "INPUT_LIMIT")
+        self.reject(b"<collections>"+b"".join(f"<collection><fileName>c{i}</fileName></collection>".encode() for i in range(501))+b"</collections>", "GALLERY_LIMIT")
 
     def test_sec04(self):
-        self.reject(self.xml.replace(b"<fileName>one</fileName>",b"<fileName>../escape</fileName>"))
+        self.reject(self.xml.replace(b"<fileName>one</fileName>",b"<fileName>../escape</fileName>"), "INVALID_PATH")
 
     def test_sec05(self):
-        self.reject(self.xml.replace(b"<fileName>one</fileName>",b"<fileName>/tmp/escape</fileName>"))
+        self.reject(self.xml.replace(b"<fileName>one</fileName>",b"<fileName>/tmp/escape</fileName>"), "INVALID_PATH")
 
     def test_sec06(self):
         first = export(self.xml,self.parent)
@@ -90,14 +94,14 @@ for target in (outside, root/'link', root/'../escape'):
     def test_sec07(self):
         for url in ("javascript:alert(1)","data:text/html,x","file:///tmp/x","//example.org","https://"):
             with self.subTest(url=url):
-                self.reject(self.xml,{"homepageUrl":url})
+                self.reject(self.xml,"INVALID_URL",{"homepageUrl":url})
 
     def test_sec08(self):
-        self.reject(self.xml.replace(b'fileName="image-001.svg"',b'fileName="../escape.svg"'))
+        self.reject(self.xml.replace(b'fileName="image-001.svg"',b'fileName="../escape.svg"'), "INVALID_PATH")
 
     def test_parameters(self):
-        self.reject(self.xml,{"background":"red; background:url(http://example.org)"})
-        self.reject(self.xml,{"thumbnailsPerPage":"0"})
+        self.reject(self.xml,"INVALID_PARAMETER",{"background":"red; background:url(http://example.org)"})
+        self.reject(self.xml,"INVALID_PARAMETER",{"thumbnailsPerPage":"0"})
 
     def test_fixtures(self):
         for name, definitions in baseline.scenarios().items():

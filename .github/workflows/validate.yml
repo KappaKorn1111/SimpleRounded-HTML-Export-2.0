@@ -53,7 +53,7 @@ jobs:
             > "$RUNNER_TEMP/sr-browser-audit/package.json"
           npm install --prefix "$RUNNER_TEMP/sr-browser-audit" --package-lock-only --ignore-scripts
           npm ci --prefix "$RUNNER_TEMP/sr-browser-audit" --ignore-scripts
-          npm audit --prefix "$RUNNER_TEMP/sr-browser-audit" --json > artifacts/browser-test-dependency-audit.json || true
+          npm audit --prefix "$RUNNER_TEMP/sr-browser-audit" --json > artifacts/browser-test-dependency-audit.json
           echo "BROWSER_AUDIT_MODULES=$RUNNER_TEMP/sr-browser-audit/node_modules" >> "$GITHUB_ENV"
 
       - name: Install Chromium for headless accessibility verification

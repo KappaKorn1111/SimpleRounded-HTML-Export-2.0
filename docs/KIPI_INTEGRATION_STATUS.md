@@ -1,45 +1,60 @@
 # digiKam / KIPI integration status
 
-**Result:** BLOCKED — standalone XSLT execution is verified; the real host integration has not been executed.
+**Result:** BLOCKED — no verified legacy host installed or available from the runner's package candidates; real exporter integration has not been executed.
 
-## Compatibility history checked
+## Compatibility history
 
-The official digiKam release history states that digiKam 6.0.0 left KIPI plugin support and that digiKam 5.9.0 was the last release supporting KIPI. The digiKam 6.1.0 announcement, dated 2019-04-14, reiterates the transition to the DPlugins interface. See the digiKam 6.1.0 release announcement:
-https://www.digikam.org/news/2019-04-14-6.1.0_release_announcement/
+The official digiKam release history states that digiKam 6.0.0 dropped KIPI plugin support and that digiKam 5.9.0 was the last KIPI-capable digiKam release. The 6.1.0 announcement reiterates the move to DPlugins. See:
+- https://www.digikam.org/news/2019-02-10-6.0.0_release_announcement/
+- https://www.digikam.org/news/2019-04-14-6.1.0_release_announcement/
 
-And the digiKam 6.0.0 release announcement:
-https://www.digikam.org/news/2019-02-10-6.0.0_release_announcement/
+A current digiKam package candidate cannot be treated as a host for the original KIPI exporter.
 
-This establishes a legacy host boundary: testing only a current digiKam release would not exercise the original KIPI integration contract. digiKam 5.9.0 is the relevant historical KIPI-capable version to investigate for a host test.
+## Executed runner package inventory
 
-## Executed standalone boundary
+Run 48114680108 (Revision 2 CI) executed tests/check_kipi_environment.py on Ubuntu 24.04:
 
-| Component | Verified evidence | Result |
+| Package / component | Installed | APT candidate |
 |---|---|---|
-| Stylesheet parse | xmllint against original template.xsl | Verified on Ubuntu 24.04 runner |
-| XSLT execution | xsltproc; libxslt 1.1.39 | 50/50 synthetic transformations completed in the recorded run |
-| XML library | libxml 2.9.14 | Version recorded by xsltproc --version |
-| EXSLT output extension | Independent exsl:document probe | Verified with libexslt 0.8.21 |
-| Gallery output | Ten synthetic XML fixtures, five repetitions each | Standalone fixture assertions; empty-gallery defect recorded separately |
-| KIPI parameter metadata | Ten desktop parameter names/types/defaults/range asserted | Metadata verified, not host-injected |
-| Localization values | Four values supplied as CLI parameters | Standalone invocation only |
-| Output directories | Created by harness before transform | The stylesheet itself does not establish the output directory tree |
+| digiKam | No | 4:8.2.0-0ubuntu6.2 |
+| kipi-plugins | No | 4:23.08.5-0ubuntu4 |
+| libkipi-data | No | No candidate |
+| libkf5kipi-data | No | 4:23.08.5-0ubuntu3 |
+| libkf6kipi-data | No | No candidate |
+| libkf5kipi-dev | No | 4:23.08.5-0ubuntu3 |
+| libkf6kipi-dev | No | No candidate |
 
-The test XML is synthetic and shaped after the historical upstream gh-pages/gallery.xml; it is not captured from a KIPI exporter.
+apt-cache search kipi returned KIPI packages, including libkf5kipi and KIPI plugin collections; however, no digiKam 5.9.0 package or matching legacy host/plugin installation was identified. The available digiKam candidate is 8.2.0 and is outside the original KIPI integration boundary. A generic KIPI plugin package is not evidence that digiKam's HTML exporter or SimpleRounded integration is present.
 
-## Host integration criteria not executed
+Machine result: BLOCKED_NO_VERIFIED_LEGACY_KIPI_HOST. The full package versions, apt candidate tables, apt-cache search kipi output and environment details are recorded in artifacts/kipi-environment-report.json.
 
-No real digiKam/KIPI host runtime, KIPI HTML-export plugin, or theme-discovery run was available in the GitHub Actions Ubuntu 24.04 validation environment. Therefore the following remain unverified:
+## Executed standalone compatibility boundary
 
-- Installation/discovery of the theme in a KIPI-capable digiKam 5.9.0 host.
-- Whether the actual HTML-export plugin enumerates SimpleRounded.desktop and loads the preview.
-- Real exporter parameter serialization, default handling, and localization injection.
-- Fidelity of actual exporter-generated gallery.xml and its media metadata.
-- Actual host-prepared directories and EXSLT output behavior in the plugin process.
-- End-to-end generated gallery output opened from an actual export operation.
+| Component | Evidence | Result |
+|---|---|---|
+| XML/XSLT parse | xmllint on original template.xsl | Pass |
+| XSLT execution | xsltproc / libxslt 1.1.39 | 50/50 synthetic transformations |
+| XML library | libxml 2.9.14 | Version captured |
+| EXSLT secondary documents | Independent exsl:document probe | Pass with libexslt 0.8.21 |
+| Gallery fixtures | Ten synthetic XML scenarios, five repeats | 45/50 output assertions pass; five exact empty-gallery XFAILs |
+| KIPI metadata | Ten desktop parameter declarations asserted | Metadata verified; not injected by host |
+| Localization | Four i18n inputs passed on CLI | Standalone only |
+| Directory preparation | Harness creates expected directories | Not proof of host directory behavior |
 
-No claim of real digiKam/KIPI compatibility or integration success is made. The tested compatibility claim is limited to standalone XSLT 1.0 + EXSLT execution under the specified libxslt stack.
+The synthetic XML follows the historical upstream gh-pages/gallery.xml structure but is not an actual KIPI exporter output.
 
-## Follow-up
+## Not executed — host integration
 
-A later integration lane should provision an isolated legacy test environment with digiKam 5.9.0 and its matching KIPI HTML-export plugin, pin the host and library versions, export a sanitized gallery, archive the exporter XML and parameter metadata, and run the same assertions. If that historical host cannot be provisioned reproducibly, maintain the blocked status rather than substituting a modern non-KIPI host.
+The runner did not contain a verified digiKam 5.9.0 + KIPI HTML-export plugin combination. Therefore it could not test:
+- plugin installation, host theme discovery and preview registration;
+- actual exporter UI parameter serialization and injection;
+- localization/default parameter handling in the KIPI host;
+- real exporter-produced gallery.xml, filenames, image metadata and media paths;
+- host-created output directories and plugin process EXSLT security preferences;
+- end-to-end gallery export through the actual digiKam export dialog.
+
+No claim of real KIPI integration or end-to-end host compatibility is made. The verified boundary is standalone XSLT 1.0 and EXSLT execution under the stated libxslt toolchain.
+
+## Follow-up requirement
+
+To close the host integration boundary, provision a reproducible isolated legacy system with digiKam 5.9.0 and its matching KIPI HTML-export plugin, archive exact version metadata, perform an actual sanitized export, and run the full gallery/security/accessibility assertions against that exporter output. If a compatible host is no longer provisionable, retain this as a documented historical compatibility limitation rather than substituting a current DPlugins host.

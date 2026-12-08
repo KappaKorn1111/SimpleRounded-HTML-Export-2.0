@@ -263,6 +263,68 @@ def contrast_ratio(foreground, background):
     a, b = sorted([luminance(foreground), luminance(background)], reverse=True)
     return (a + 0.05) / (b + 0.05)
 
+
+def security_probes(xsltproc, work):
+    findings = {}
+
+    # EXSLT output path escape probe. All writes remain inside this temporary
+    # directory; the probe detects whether output escapes the chosen gallery root.
+    traversal_xml = work / "traversal.xml"
+    traversal_defs = [("Traversal", "../outside", 1, {})]
+    create_fixture(traversal_xml, traversal_defs)
+    traversal_out = work / "traversal-output"
+    traversal_out.mkdir()
+    (work / "outside").mkdir()
+    prepare_output(traversal_out, traversal_defs)
+    result, _, _ = run_transform(xsltproc, traversal_xml, traversal_out, PARAMS, work / "traversal.rss")
+    escaped = (work / "outside" / "image-001.jpg.html").is_file()
+    findings["path_traversal"] = "CONFIRMED: collection fileName ../outside caused exsl:document to write outside the gallery output root" if result.returncode == 0 and escaped else "not reproduced by controlled traversal probe"
+
+    # URL scheme injection probe using the original unmodified stylesheet.
+    url_xml = work / "unsafe-url.xml"
+    url_defs = [("URL Probe", "url-probe", 1, {})]
+    create_fixture(url_xml, url_defs)
+    url_out = work / "unsafe-url-output"
+    url_out.mkdir()
+    prepare_output(url_out, url_defs)
+    unsafe_params = dict(PARAMS)
+    unsafe_params["homepageUrl"] = "javascript:alert(1)"
+    result, _, _ = run_transform(xsltproc, url_xml, url_out, unsafe_params, work / "unsafe-url.rss")
+    unsafe_html = (url_out / "index.html").read_text(encoding="utf-8") if result.returncode == 0 else ""
+    findings["unsafe_url_scheme"] = "CONFIRMED: javascript: homepageUrl is emitted into an href" if 'href="javascript:alert(1)"' in unsafe_html else "not reproduced by controlled URL-scheme probe"
+
+    # Local external-entity probe uses a temporary canary file, never a user file.
+    canary = work / "xxe-canary.txt"
+    canary.write_text("LOCAL-XXE-CANARY-7f19", encoding="utf-8")
+    xxe_xml = work / "xxe.xml"
+    xxe_xml.write_text(
+        '<?xml version="1.0"?>\\n'
+        f'<!DOCTYPE collections [<!ENTITY local SYSTEM "{canary.as_uri()}">]>\\n'
+        '<collections><collection><name>&local;</name><fileName>xxe</fileName>'
+        '<image><title>x.jpg</title><description>test</description>'
+        '<full fileName="x.jpg" width="10" height="10"/>'
+        '<thumbnail fileName="thumb_x.jpg" width="10" height="10"/>'
+        '</image></collection></collections>', encoding="utf-8")
+    xxe_out = work / "xxe-output"
+    xxe_out.mkdir()
+    prepare_output(xxe_out, [("XXE", "xxe", 1, {})])
+    result, _, _ = run_transform(xsltproc, xxe_xml, xxe_out, PARAMS, work / "xxe.rss")
+    xxe_html = (xxe_out / "index.html").read_text(encoding="utf-8", errors="replace") if result.returncode == 0 else ""
+    findings["local_external_entity"] = "CONFIRMED: local external entity content reached generated HTML" if "LOCAL-XXE-CANARY-7f19" in xxe_html else "not reproduced with this libxslt invocation"
+
+    # Output overwrite behavior is checked only against a disposable sentinel.
+    overwrite_xml = work / "overwrite.xml"
+    overwrite_defs = [("Overwrite", "overwrite", 1, {})]
+    create_fixture(overwrite_xml, overwrite_defs)
+    overwrite_out = work / "overwrite-output"
+    overwrite_out.mkdir()
+    prepare_output(overwrite_out, overwrite_defs)
+    css = overwrite_out / "SimpleRounded" / "layout.css"
+    css.write_text("SENTINEL-ORIGINAL-CONTENT", encoding="utf-8")
+    result, _, _ = run_transform(xsltproc, overwrite_xml, overwrite_out, PARAMS, work / "overwrite.rss")
+    findings["existing_output_overwrite"] = "CONFIRMED: exsl:document replaced the pre-existing layout.css sentinel" if result.returncode == 0 and "SENTINEL-ORIGINAL-CONTENT" not in css.read_text(encoding="utf-8") else "not reproduced"
+    return findings
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--report", default="artifacts/baseline-report.json")
@@ -336,6 +398,10 @@ def main():
             raise AssertionError("metadata markup was emitted as raw HTML")
         print("PASS: special metadata is escaped in generated XHTML")
 
+        security_results = security_probes(xsltproc, work)
+        for check, result in security_results.items():
+            print(f"SECURITY: {check}: {result}")
+
         report = {
             "processor": version.stdout.strip(),
             "stylesheet": "SimpleRounded/template.xsl (unmodified upstream baseline)",
@@ -360,10 +426,8 @@ def main():
             },
             "security": {
                 "metadata_markup": "escaped; synthetic test passed",
-                "xxe": "not tested in this run",
-                "path_traversal": "not tested in this run",
-                "unsafe_url_scheme": "not tested in this run",
-                "external_network_access": "xsltproc invoked with --nonet",
+                **security_results,
+                "external_network_access": "xsltproc invoked with --nonet; network denial not separately penetration-tested",
             },
             "host_integration": "NOT RUN: digiKam/KIPI host runtime unavailable on this runner",
             "performance_conditions": {

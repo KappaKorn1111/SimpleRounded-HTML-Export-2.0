@@ -298,7 +298,7 @@ def security_probes(xsltproc, work):
     canary.write_text("LOCAL-XXE-CANARY-7f19", encoding="utf-8")
     xxe_xml = work / "xxe.xml"
     xxe_xml.write_text(
-        '<?xml version="1.0"?>\\n'
+        '<?xml version="1.0"?>\n'
         f'<!DOCTYPE collections [<!ENTITY local SYSTEM "{canary.as_uri()}">]>\\n'
         '<collections><collection><name>&local;</name><fileName>xxe</fileName>'
         '<image><title>x.jpg</title><description>test</description>'

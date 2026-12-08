@@ -1,8 +1,8 @@
 # Improvement measurement methodology
 
-## Agreed aggregate objective
+## Aggregate objective
 
-The target remains at least a 1.58× weighted engineering score relative to the original baseline (a 58% improvement). It is an objective, not an observed achievement.
+The target remains at least a 1.58× weighted engineering score relative to the original baseline (a 58% improvement). This is an objective, not an achieved result.
 
 | Metric | Weight |
 |---|---:|
@@ -12,25 +12,32 @@ The target remains at least a 1.58× weighted engineering score relative to the 
 | Browser rendering performance | 20% |
 | Reliability / regression rate | 20% |
 
-Lower resource consumption is better. Reliability is measured by the proportion of fixture runs meeting the required output assertions. A known, explicitly expected baseline failure remains visible and must not be relabeled as a pass.
+For resource metrics, a lower value is better. Reliability is the proportion of required output assertion groups that pass. A known expected baseline defect remains visible and is not relabelled as a pass.
 
-## Baseline evidence
+## Original baseline
 
-The original, unmodified stylesheet completed 50/50 transformation invocations over ten synthetic XML scenarios and five repetitions. Only 45/50 required output-assertion runs passed (90%); the other five are the exact empty-gallery dangling CollectionsPage2.html XFAILs.
+The original stylesheet completed 50/50 transformations over ten synthetic XML scenarios, five repetitions each. Output assertion success was 45/50 (90%); the remaining five exact empty-gallery CollectionsPage2.html failures are XFAIL.
 
-The most recent downloaded pooled baseline sample (run 48111184110) measured:
-- Median wall time: 3.442 ms.
-- Median peak RSS: 7,768 KiB.
-- 45/50 output assertion passes, 5 XFAIL, 0 unexpected failures.
-- Browser accessibility results are available, but no browser-rendering timing baseline or real KIPI performance sample exists.
+Latest raw-sample run 48115170574 / artifact 16193730629 recorded:
+- Pooled median wall time: 3.063 ms.
+- Pooled median peak RSS: 7,730 KiB.
+- Transformation success: 100%.
+- Output assertion success: 90%.
+- Five expected failures; zero unexpected failures.
+- Raw timing, RSS, output file/byte counts, and per-run assertion status are retained in baseline-report.json.
 
-A bounded security stress sample recorded 1,000 images in 0.216 s / 12,892 KiB and 5,000 images in 4.110 s / 34,452 KiB, on a hosted Ubuntu runner with resource limits. These stress values are not the 50-run benchmark and must not be mixed into its aggregate median.
+The separate bounded stress test recorded:
+- 1,000 images: 0.21127 s, 12,916 KiB peak RSS.
+- 5,000 images: 4.09195 s, 34,220 KiB peak RSS.
+
+The stress figures are not pooled into the 50-run median.
 
 ## Measurement rules
 
-- Compare the unchanged original and modernization candidate using identical input fixtures, processor versions, runner image, invocation parameters, output manifests and assertion definitions.
-- Publish raw values, medians, sample counts, tool versions, file/output sizes, normalization method and uncertainty.
-- Keep transformation execution success separate from output-correctness success.
-- Browser performance requires a defined automated timing protocol on the same browser and runner.
-- The reliability score must account for known failures and unanticipated failures; any regression in required behavior blocks release regardless of the weighted score.
+- Compare original and candidate with identical fixtures, processor versions, runner image, command parameters and output assertion definitions.
+- Publish raw samples, medians, sample counts, tool versions, output manifests and uncertainty.
+- Keep transformation completion separate from functional output correctness.
+- Use a defined, repeatable browser rendering timing protocol for the browser metric.
+- A reliability regression blocks release regardless of a weighted score.
 - Do not claim the 58% target until all five metrics are measured and the predeclared aggregate formula produces at least 1.58×.
+- Do not compare synthetic baseline inputs to actual KIPI output and call them like-for-like.

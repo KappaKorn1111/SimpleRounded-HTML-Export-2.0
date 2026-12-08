@@ -154,7 +154,7 @@ def prepare_output(outdir: Path, definitions):
             image, refs = make_image(index, **options)
             for ref in refs:
                 target = outdir / slug / ref
-                if "missing/" in ref:
+                if options.get("missing_media"):
                     continue
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(b"synthetic non-image placeholder; reference-path test only")

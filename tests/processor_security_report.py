@@ -211,3 +211,5 @@ OUT.parent.mkdir(parents=True,exist_ok=True)
 OUT.write_text(json.dumps(report,indent=2)+"\n")
 print(json.dumps(report,indent=2))
 print("PROCESSOR_SECURITY_REPORT:",OUT)
+if report["trivy"].get("unresolved_high_critical_count", 0):
+    raise SystemExit("unresolved relevant HIGH/CRITICAL processor finding")

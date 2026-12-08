@@ -553,7 +553,12 @@ def main():
                 "checked_html_pages": runs[-1]["checked_html_pages"],
                 "broken_local_references": runs[-1]["broken_local_references"],
             }
-            print(f"PASS: {name}: {REPEATS}/{REPEATS} runs; "
+            fixture_label = "XFAIL (known upstream defect)" if (
+                any(status == "XFAIL" for status in case_metrics[name]["assertion_statuses"])
+                or (name == "empty-gallery" and any(item["expected_contract_failures"] for item in empty_gallery_runs))
+            ) else "PASS"
+            print(f"{fixture_label}: {name}: transformations={REPEATS}/{REPEATS} successful; "
+                  f"assertions={case_metrics[name]['assertion_statuses']}; "
                   f"median={case_metrics[name]['median_seconds']:.5f}s; "
                   f"files={case_metrics[name]['generated_files']}")
 

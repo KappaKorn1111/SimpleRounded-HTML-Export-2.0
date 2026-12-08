@@ -1,5 +1,8 @@
 """Production gallery pipeline integration tests on externally provisioned quota mounts."""
 import json
+import hashlib
+import subprocess
+from unittest import mock
 import os
 from pathlib import Path
 import shutil
@@ -74,6 +77,10 @@ class GalleryPipelineTests(unittest.TestCase):
                 result = self.publish(data, "test-"+name)
                 manifest = json.loads((result / "gallery-manifest.json").read_text())
                 self.assertTrue(manifest["files"])
+                for entry in manifest["files"]:
+                    actual = result / entry["path"]
+                    self.assertEqual(actual.stat().st_size, entry["bytes"])
+                    self.assertEqual(hashlib.sha256(actual.read_bytes()).hexdigest(), entry["sha256"])
                 self.assertTrue((result / "SimpleRounded/layout.css").is_file())
                 self.assertTrue((result / "one/index.html").exists() or
                                 (result / "index.html").exists())
@@ -168,6 +175,51 @@ class GalleryPipelineTests(unittest.TestCase):
             self.publish(data,"test-exhausted")
         self.assertEqual(rejection.exception.code,"STORAGE_QUOTA")
         self.assertFalse((QUOTA/"test-exhausted").exists())
+
+    def test_quota_unavailable_fails_closed(self):
+        with self.assertRaises(StorageError) as error:
+            produce_gallery(self.xml(), self.media, "not-bounded", self.media)
+        self.assertEqual(error.exception.code, "STORAGE_UNAVAILABLE")
+
+    def test_worker_timeout_cleanup(self):
+        self.prepare(self.xml())
+        with mock.patch("secure_export.subprocess.run",
+                        side_effect=subprocess.TimeoutExpired("worker", 30)):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                self.publish(self.xml(), "test-timeout")
+        self.assertFalse((QUOTA/"test-timeout").exists())
+
+    def test_interrupted_media_copy_cleanup(self):
+        self.prepare(self.xml())
+        with mock.patch("gallery_pipeline.copy_media", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self.publish(self.xml(), "test-interrupted-copy")
+        self.assertFalse((QUOTA/"test-interrupted-copy").exists())
+
+    def test_failed_publication_cleanup(self):
+        self.prepare(self.xml())
+        with mock.patch("gallery_pipeline.publish_noreplace",
+                        side_effect=StorageError("PUBLICATION_FAILURE","injected failure")):
+            with self.assertRaises(StorageError) as error:
+                self.publish(self.xml(), "test-injected-publish")
+        self.assertEqual(error.exception.code, "PUBLICATION_FAILURE")
+        self.assertFalse((QUOTA/"test-injected-publish").exists())
+
+    def test_empty_gallery_is_not_published(self):
+        with self.assertRaises(GalleryError) as error:
+            self.publish(self.xml("empty-gallery"),"test-empty")
+        self.assertEqual(error.exception.code, "OUTPUT_INTEGRITY")
+
+    def test_unicode_spaces_special_chars(self):
+        root = ET.fromstring(self.xml())
+        image = root.find("./collection/image")
+        image.find("full").set("fileName","nested/café & snow 雪.svg")
+        image.find("thumbnail").set("fileName","nested/thumb café & snow 雪.svg")
+        data = ET.tostring(root,encoding="utf-8")
+        self.prepare(data)
+        result = self.publish(data,"test-unicode-special")
+        self.assertTrue((result/"one/nested/café & snow 雪.svg").is_file())
+        self.assertTrue((result/"one/nested/café & snow 雪.svg.html").is_file())
 
     def test_inode_quota_exhaustion(self):
         data = self.xml("large-pagination")

@@ -1,7 +1,19 @@
 # Checked-in baseline fixtures
 
-The XML files in `xml/` are synthetic and follow the element/attribute structure observed in upstream `gh-pages/gallery.xml`. They are not captured from digiKam/KIPI and do not prove host integration.
+The ten XML files in xml/ are synthetic and follow the element/attribute structure observed in the historical upstream gh-pages/gallery.xml sample. They are not captured from digiKam/KIPI and do not prove host integration.
 
-Checked-in cases cover empty gallery, single image, multiple images, multiple collections, 76-image pagination, Unicode filename, XML-special metadata, missing metadata, missing media, and relative `./` media paths.
+Scenarios:
+- empty gallery;
+- single image;
+- multiple images;
+- multiple collections;
+- 76-image pagination;
+- Unicode filename;
+- XML-special metadata;
+- missing metadata;
+- missing media;
+- relative ./ media paths.
 
-`images/test-pattern.svg` is a small valid synthetic media fixture copied into isolated output directories for path checks. Missing-media tests intentionally omit the referenced files. The test runner uses the checked-in XML files directly.
+images/test-pattern.svg is a small valid synthetic asset used for local resource/path assertions. Missing-media tests intentionally omit resources. The runner uses checked-in XML files directly and prepares isolated output directories.
+
+The empty-gallery case is retained as a required regression input. The original template emits a dangling CollectionsPage2.html link; this is classified as XFAIL and documented in docs/EMPTY_GALLERY_REGRESSION.md. The fixture is not removed or altered to hide the behavior.

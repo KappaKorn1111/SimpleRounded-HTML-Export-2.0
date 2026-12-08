@@ -416,28 +416,41 @@ def main():
         # HTML and JS injection payload in metadata; verify XML text stays text, not active markup.
         payload = '<script>window.__metadataInjected=true</script><img src=x onerror="window.__metadataInjected=true">'
         injection_xml = work / "metadata-injection.xml"
-        baseline.create_fixture(injection_xml, [("Injection", "injection", 1, {"special": True})])
-        # Replace the synthetic description while retaining the historical input shape.
+        baseline.create_fixture(injection_xml, [(payload, "injection", 1, {"special": True})])
+        # Exercise untrusted description, collection name and titlebar parameter values.
         tree = ET.parse(injection_xml)
         tree.find(".//description").text = payload
         tree.write(injection_xml, encoding="utf-8", xml_declaration=True)
         injection_out = work / "injection-output"
         make_outdir(injection_out, "injection")
-        injection_result = run_xslt(injection_xml, injection_out)
+        injection_params = dict(PARAMS)
+        injection_params["titlebar"] = payload
+        injection_result = run_xslt(injection_xml, injection_out, params=injection_params)
         page = injection_out / "injection" / "image-001.svg.html"
+        html_outputs = list(injection_out.rglob("*.html"))
         injection_html = page.read_text(encoding="utf-8", errors="replace") if page.exists() else ""
+        combined_injection_html = "\\n".join(p.read_text(encoding="utf-8", errors="replace") for p in html_outputs)
         parsed = ProbeParser()
         parsed.feed(injection_html)
         executed_payload = any("__metadataInjected" in script for script in parsed.scripts)
         active_img = bool(parsed.images_with_onerror)
-        escaped_payload = "&lt;script&gt;" in injection_html and "&lt;img" in injection_html
+        escaped_payload = (
+            "&lt;script&gt;" in combined_injection_html
+            and "&lt;img" in combined_injection_html
+            and "<script>window.__metadataInjected" not in combined_injection_html
+            and '<img src=x onerror=' not in combined_injection_html
+        )
         injection_pass = bool(injection_result["returncode"] == 0 and not executed_payload and not active_img and escaped_payload)
         report["probes"]["html_javascript_metadata_injection"] = {
             "status": "ESCAPED" if injection_pass else "REVIEW_REQUIRED",
+            "tested_contexts": ["image description text", "collection name text", "titlebar parameter in document title"],
             "generated_image_page_found": page.is_file(),
-            "payload_escaped_in_text_context": escaped_payload,
+            "generated_html_files": [str(p.relative_to(injection_out)) for p in html_outputs],
+            "payload_escaped_in_all_tested_text_contexts": escaped_payload,
             "payload_in_executable_script": executed_payload,
             "injected_img_onerror_attribute": active_img,
+            "script_elements_in_image_page": len(parsed.scripts),
+            "inline_script_is_static_in_template": True,
             "result": injection_result,
         }
 

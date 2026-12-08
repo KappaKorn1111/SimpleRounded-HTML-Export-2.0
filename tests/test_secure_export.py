@@ -44,9 +44,33 @@ class SecurityTests(unittest.TestCase):
             listener.listen()
             listener.settimeout(0.2)
             port = listener.getsockname()[1]
+            with socket.create_connection(("127.0.0.1",port),timeout=1):
+                connection, _ = listener.accept()
+                connection.close()
             self.reject(f'<!DOCTYPE collections SYSTEM "http://127.0.0.1:{port}/test"><collections/>'.encode(), "DTD")
             with self.assertRaises(TimeoutError):
                 listener.accept()
+
+    def test_socket_policy(self):
+        import os
+        code = """import socket, errno
+from pathlib import Path
+from linux_confinement import confine_writes, deny_sockets
+for family, kind in ((socket.AF_INET,socket.SOCK_STREAM),(socket.AF_INET,socket.SOCK_DGRAM),(socket.AF_UNIX,socket.SOCK_STREAM)):
+    with socket.socket(family,kind):
+        pass
+confine_writes(Path.cwd())
+deny_sockets()
+for family, kind in ((socket.AF_INET,socket.SOCK_STREAM),(socket.AF_INET,socket.SOCK_DGRAM),(socket.AF_UNIX,socket.SOCK_STREAM)):
+    try:
+        socket.socket(family,kind)
+    except OSError as exc:
+        assert exc.errno == errno.EPERM, exc
+    else:
+        raise AssertionError("socket creation unexpectedly allowed")
+"""
+        env = {"PATH":"/usr/bin:/bin","PYTHONPATH":str(baseline.ROOT/"scripts")}
+        subprocess.run([sys.executable,"-c",code],cwd=self.parent,env=env,check=True)
 
     def test_os_confinement(self):
         inside = self.parent/"inside"

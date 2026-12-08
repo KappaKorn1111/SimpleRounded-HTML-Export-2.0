@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<collections>
+  <collection>
+    <name>No Metadata</name>
+    <fileName>no-metadata</fileName>
+    <comment>Synthetic regression fixture</comment>
+    <image>
+      <title>image-001.svg</title>
+      <full fileName="image-001.svg" width="640" height="480"/>
+      <thumbnail fileName="thumb_image-001.svg" width="120" height="90"/>
+    </image>
+  </collection>
+</collections>

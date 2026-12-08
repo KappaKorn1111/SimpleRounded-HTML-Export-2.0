@@ -1,7 +1,7 @@
-# Baseline fixtures
+# Checked-in baseline fixtures
 
-`xml/base-gallery.xml` is a small, synthetic fixture using the element/attribute shape observed in the upstream `gh-pages/gallery.xml`. It is **not** a captured digiKam/KIPI export and does not prove host compatibility.
+The XML files in `xml/` are synthetic and follow the element/attribute structure observed in upstream `gh-pages/gallery.xml`. They are not captured from digiKam/KIPI and do not prove host integration.
 
-The test runner derives ten temporary scenarios from this checked-in seed: empty gallery, one image, multiple images, multiple collections, a 76-image pagination case, Unicode filenames, XML-special metadata, missing metadata, missing media resources, and relative media paths. Derived inputs and placeholder image files are created in a temporary directory and removed after the run.
+Checked-in cases cover empty gallery, single image, multiple images, multiple collections, 76-image pagination, Unicode filename, XML-special metadata, missing metadata, missing media, and relative `./` media paths.
 
-No private EXIF data or real photographs are included. A real exporter fixture must be added separately, with host/plugin versions and sanitization provenance recorded.
+`images/test-pattern.svg` is a small valid synthetic media fixture copied into isolated output directories for path checks. Missing-media tests intentionally omit the referenced files. The test runner uses the checked-in XML files directly.

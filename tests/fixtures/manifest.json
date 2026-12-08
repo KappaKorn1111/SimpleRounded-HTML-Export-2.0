@@ -1,17 +1,17 @@
 {
-  "fixtureSeed": "xml/base-gallery.xml",
-  "scenarios": [
-    "empty-gallery",
-    "single-image",
-    "multiple-images",
-    "multiple-collections",
-    "large-pagination",
-    "unicode-filenames",
-    "special-metadata",
-    "missing-metadata",
-    "missing-media",
-    "relative-media-paths"
+  "provenance": "Synthetic fixtures based on the historical upstream gh-pages/gallery.xml shape; not captured from digiKam/KIPI.",
+  "checkedInXml": [
+    "empty-gallery.xml",
+    "single-image.xml",
+    "multiple-images.xml",
+    "multiple-collections.xml",
+    "large-pagination.xml",
+    "unicode-filenames.xml",
+    "special-metadata.xml",
+    "missing-metadata.xml",
+    "missing-media.xml",
+    "relative-media-paths.xml"
   ],
-  "provenance": "synthetic fixtures derived from structure observed in upstream gh-pages/gallery.xml; not captured from digiKam/KIPI",
-  "generatedAtRuntime": true
+  "mediaFixture": "images/test-pattern.svg",
+  "note": "The test runner executes these checked-in XML files directly; media copies are made in isolated temporary output roots."
 }

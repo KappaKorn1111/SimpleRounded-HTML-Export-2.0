@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<collections>
+  <collection>
+    <name>Relative</name>
+    <fileName>relative</fileName>
+    <comment>Synthetic regression fixture</comment>
+    <image>
+      <title>image-001.svg</title>
+      <description>Fixture image 1</description>
+      <date>2026-01-01T12:00:00</date>
+      <full fileName="./image-001.svg" width="640" height="480"/>
+      <thumbnail fileName="./thumb_image-001.svg" width="120" height="90"/>
+    </image>
+    <image>
+      <title>image-002.svg</title>
+      <description>Fixture image 2</description>
+      <date>2026-01-01T12:00:00</date>
+      <full fileName="./image-002.svg" width="640" height="480"/>
+      <thumbnail fileName="./thumb_image-002.svg" width="120" height="90"/>
+    </image>
+  </collection>
+</collections>

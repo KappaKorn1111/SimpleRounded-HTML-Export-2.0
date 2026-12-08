@@ -14,7 +14,7 @@ zypper --non-interactive ar -G https://download.opensuse.org/distribution/leap/1
 zypper --non-interactive refresh
 zypper --non-interactive --no-gpg-checks install --no-recommends \
   digikam showfoto kipi-plugins libxml2 libxslt1 xorg-x11-server dbus-1-x11 \
-  python3 xdotool >/tmp/legacy-install.log
+  python3 xdotool >/tmp/legacy-install.log 2>&1 || { cat /tmp/legacy-install.log; exit 1; }
 command -v showfoto >/dev/null
 command -v digikam >/dev/null
 command -v Xvfb >/dev/null

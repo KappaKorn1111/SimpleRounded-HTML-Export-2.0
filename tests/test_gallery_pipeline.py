@@ -159,6 +159,29 @@ class GalleryPipelineTests(unittest.TestCase):
             self.publish(self.xml(),"test-file-size")
         self.assertEqual(rejection.exception.code,"FILE_SIZE_LIMIT")
 
+    def test_normalized_directory_collision(self):
+        root = ET.fromstring(self.xml())
+        first = root.find("./collection/image")
+        first.find("full").set("fileName", "Sub/image-001.svg")
+        second = ET.fromstring(ET.tostring(first))
+        second.find("full").set("fileName", "sub/image-002.svg")
+        second.find("thumbnail").set("fileName", "sub/thumb-image-002.svg")
+        root.find("collection").append(second)
+        data = ET.tostring(root, encoding="utf-8")
+        with self.assertRaises(GalleryError) as rejection:
+            self.publish(data, "test-normalized-dir")
+        self.assertEqual(rejection.exception.code, "OUTPUT_COLLISION")
+
+    def test_media_directory_collision(self):
+        root = ET.fromstring(self.xml())
+        image = root.find("./collection/image")
+        image.find("full").set("fileName", "nested/photo.svg")
+        image.find("thumbnail").set("fileName", "nested")
+        data = ET.tostring(root, encoding="utf-8")
+        with self.assertRaises(GalleryError) as rejection:
+            self.publish(data, "test-media-dir")
+        self.assertEqual(rejection.exception.code, "OUTPUT_COLLISION")
+
     def test_aggregate_quota_exhaustion(self):
         root = ET.Element("collections")
         collection = ET.SubElement(root,"collection")

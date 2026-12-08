@@ -47,6 +47,19 @@ jobs:
       - name: Verify hardened standalone runtime
         run: /usr/bin/python3 tests/test_secure_export.py
 
+      - name: Exercise quota-backed complete-gallery publication
+        run: |
+          set -euo pipefail
+          QUOTA="$RUNNER_TEMP/sr-quota-main"
+          SMALL="$RUNNER_TEMP/sr-quota-small"
+          mkdir -p "$QUOTA" "$SMALL"
+          UIDNUM="$(id -u)"
+          GIDNUM="$(id -g)"
+          sudo mount -t tmpfs -o "size=128m,nr_inodes=20000,uid=$UIDNUM,gid=$GIDNUM,mode=0700" tmpfs "$QUOTA"
+          trap 'sudo umount "$SMALL" 2>/dev/null || true; sudo umount "$QUOTA" 2>/dev/null || true' EXIT
+          sudo mount -t tmpfs -o "size=128m,nr_inodes=40,uid=$UIDNUM,gid=$GIDNUM,mode=0700" tmpfs "$SMALL"
+          PYTHONPATH=scripts /usr/bin/python3 tests/test_gallery_pipeline.py "$QUOTA" "$SMALL"
+
       - name: Prepare deterministic gallery for browser checks
         run: |
           mkdir -p artifacts
@@ -96,7 +109,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phase-1-revision-2-evidence
+          name: phase-03-recovery-02-evidence
           path: |
             artifacts/*.json
             artifacts/*.png

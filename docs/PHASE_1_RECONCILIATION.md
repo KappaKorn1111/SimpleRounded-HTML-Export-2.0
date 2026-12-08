@@ -28,7 +28,7 @@ No original application XSLT, desktop metadata, theme CSS, legacy JavaScript, or
 
 | Requirement | Previous result | Revision 2 verification | Remaining work |
 |---|---|---|---|
-| CI repair | PASS — Bash invocation replaced direct execution | Workflow invokes bash scripts/validate.sh; Revision 2 workflow run 48114680108 completed all steps successfully | Keep workflow and artifact checks operating in later phases |
+| CI repair | PASS — Bash invocation replaced direct execution | Workflow invokes bash scripts/validate.sh; Revision 2 workflow run 48116763184 completed all 19 steps successfully | Keep workflow and artifact checks operating in later phases |
 | XML/XSLT execution | PASS | Original XSLT parsed; 50/50 synthetic transformations succeeded | Actual KIPI-produced XML remains blocked by host availability |
 | EXSLT execution | PASS | Independent exsl:document capability probe passed with libexslt 0.8.21 | Retain processor compatibility test |
 | KIPI parameter metadata | PASS for file assertions | Ten desktop parameter identifiers/types/defaults and thumbnail range asserted | Real host parameter injection not executed |
@@ -44,7 +44,7 @@ No original application XSLT, desktop metadata, theme CSS, legacy JavaScript, or
 
 ## Baseline results and acceptance classification
 
-Revision 2 CI run 48114680108 completed with success across all 19 job steps. Its evidence artifact is 16192727221.
+Revision 2 CI run 48116763184 (run number 151) completed with success across all 19 job steps. Its evidence artifact is 16191928274.
 
 The recorded baseline report states:
 - 50/50 transformations completed (100% execution success).
@@ -53,6 +53,11 @@ The recorded baseline report states:
 - Zero unexpected output assertion failures.
 - Independent EXSLT secondary-document probe passed.
 - Generated XHTML/CSS parser checks passed.
+- Pooled median transform time: 4.965 ms; pooled median peak RSS: 7,618 KiB.
+- Bounded stress tests completed: 1,000 images in 0.38740 s / 12,656 KiB; 5,000 images in 7.07622 s / 34,056 KiB.
+- Trivy filesystem scan found no application dependency targets; npm audit reported zero browser-test dependency vulnerabilities.
+- Trivy Ubuntu 24.04 rootfs scan reported 25,192 OS-package matches across 1,227 packages; toolchain-specific risks are documented separately.
+- The KIPI package inventory confirmed no installed legacy digiKam/KIPI host; APT offered digiKam 8.2.0 and KIPI package candidates only.
 
 The test status PASS_WITH_KNOWN_DEFECT means the harness completed and all failures match the single documented original behavior. It is not a claim that the empty-gallery output is correct, and the five XFAILs are not counted as passing assertions.
 
@@ -79,7 +84,7 @@ Mitigation boundaries:
 - --novalid blocked the tested external parameter-entity DTD load but did not block local general entity expansion.
 - --nowrite blocked EXSLT secondary writes and preserved a disposable overwrite sentinel, but also prevented required layout.css/image-page writes and failed the transform; it is not a compatible drop-in solution.
 - Read-only output directories caused writes to fail.
-- The tested metadata injection payload remained escaped in its HTML text context.
+- The HTML/JavaScript payload remained escaped in image description, collection name and titlebar text contexts; the inline script is static and no injected script/onerror handler was observed.
 
 Trivy filesystem scanning found no application dependency targets/manifests. npm audit reported zero vulnerabilities in the pinned browser test packages. The separate Ubuntu 24.04 rootfs scan reported 25,192 package-level matches across 1,227 OS packages (397 Critical, 4,916 High, 8,943 Medium, 10,936 Low). These are runner OS inventory matches, not 25,192 application vulnerabilities. The report distinguishes scanner matches from Ubuntu release-specific confirmation. Ubuntu's CVE tracker lists CVE-2025-10911 and CVE-2025-7425 as Vulnerable on 24.04; CVE-2025-11731 is marked Needs evaluation. The CI toolchain exposure remains open and documented.
 

@@ -46,6 +46,10 @@ This command:
 
 The empty-gallery dangling CollectionsPage2.html reference is a confirmed original defect. Only that exact empty-gallery failure is classified XFAIL. It remains in the report and is not counted as a successful assertion. Any unexpected output assertion failure or transformation error exits nonzero.
 
+## KIPI host environment inventory
+
+The CI workflow runs `python3 tests/check_kipi_environment.py` to inventory installed packages and APT candidates for digiKam/KIPI. This detects whether a legacy integration environment is available; it does not install or execute the KIPI exporter. Current Ubuntu 24.04 runner results are recorded in `artifacts/kipi-environment-report.json`.
+
 ## Browser accessibility and security scans
 
 The complete CI workflow additionally:

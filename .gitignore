@@ -4,6 +4,7 @@ SimpleRounded/layout.css
 **/Page*.html
 **/*.html
 
-# Local benchmark outputs
+# Local benchmark and CI outputs
 benchmark-results/
 perf/
+artifacts/

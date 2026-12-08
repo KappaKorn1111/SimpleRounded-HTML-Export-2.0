@@ -4,15 +4,15 @@
 
 The CI workflow runs on pushes to `modernization-v2` and `compatibility-baseline-import`, pull requests targeting `modernization-v2`, and manual dispatch.
 
-The validation job installs XML/XSLT, XHTML, CSS, and Node tooling; invokes `bash scripts/validate.sh`; and uploads `artifacts/baseline-report.json` when produced.
+The validation job installs XML/XSLT, XHTML, and CSS tooling, sets up Node.js 22, invokes `bash scripts/validate.sh`, and uploads `artifacts/baseline-report.json` when produced.
 
 The executable test matrix includes empty, one-image, multiple-image, multi-collection, 76-image pagination, Unicode, special metadata, missing metadata, missing media, and relative `./` paths. Each is transformed five times.
 
 Assertions cover XML parsing, stylesheet execution, independent EXSLT capability, output file existence, page/pagination naming, local links/resources, alt attributes, generated XHTML/CSS parsing, metadata escaping, and controlled security probes.
 
-## Current CI result
+## Latest CI result
 
-Run [48089418285](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48089418285) completed with failure (expected gate behavior): 50/50 transformations succeeded, but five empty-gallery output assertions failed because `CollectionsPage2.html` is linked but absent. The baseline JSON artifact was uploaded (artifact ID `16179803354`).
+Run [48089863771](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48089863771) completed with failure (expected gate behavior): 50/50 transformations succeeded, but five empty-gallery output assertions failed because `CollectionsPage2.html` is linked but absent. Generated XHTML/CSS parsing checks passed. The baseline JSON artifact was uploaded (artifact ID `16180372684`).
 
 The earlier `Permission denied` failure is resolved by explicit Bash invocation. The current nonzero result is a genuine output assertion, not a script launch failure.
 

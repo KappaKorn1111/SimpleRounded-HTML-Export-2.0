@@ -11,7 +11,7 @@
 
 The upstream `enaut/Kipi-SimpleRounded-HTMLexport` repository is read-only to the connected GitHub identity and was not modified. The modernization repository is the only writable project. `main` and `modernization-v2` were not overwritten. Existing commits and the draft PR were preserved. Revision changes are committed to the existing PR head branch so they remain isolated from the target branch.
 
-The current branch head at the time of this report is the Phase 1 revision documentation commit following the executable test harness updates. A separate local working tree was not available for inspection.
+The revision work is on `compatibility-baseline-import`, the head of PR #1. A separate local developer checkout and uncommitted working tree were not available for inspection.
 
 ## Reconciliation table
 
@@ -20,7 +20,7 @@ The current branch head at the time of this report is the Phase 1 revision docum
 | Repository inventory | Upstream master file list and modernization branch tree inspected; see [inventory](REPOSITORY_INVENTORY.md) | Complete for remote tracked files | Inspect preview binaries visually if required |
 | XSLT architecture | Original XSLT 1.0 source inspected and executed with libxslt 1.1.39 | Complete for standalone baseline | Verify host-side parameter injection |
 | KIPI parameters | Ten desktop-file declarations asserted; values passed to xsltproc | Partial | Actual exporter defaults/injection require host |
-| CSS dependencies | Original and generated CSS inspected; generated CSS parser added | Partial | Browser visual validation |
+| CSS dependencies | Original and generated CSS inspected; generated CSS parser passes | Partial | Browser visual validation |
 | JavaScript dependencies | Original JS inspected; Node syntax check configured | Partial | Browser execution and event-handler behavior |
 | Gallery output | Output names, files, links, media refs, and pagination asserted | Partial | Empty-gallery dangling link remains |
 | Compatibility | 50 synthetic transformations passed; no host runtime | Partial | Actual digiKam/KIPI integration fixture |
@@ -32,16 +32,15 @@ The current branch head at the time of this report is the Phase 1 revision docum
 
 ## Executable verification
 
-CI run [48089418285](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48089418285) ran on Ubuntu 24.04 and completed with exit code 1 because required empty-gallery output assertions failed. It did **not** fail to launch the script. The workflow invokes `bash scripts/validate.sh`, resolving the earlier `Permission denied` launch failure.
+Latest completed CI run: [48089863771](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48089863771), on commit `a02ecc040feb33c799ccf6cefee4bd9223d1b69e`. It completed with exit code 1 because required empty-gallery output assertions failed. It did **not** fail to launch the script. The workflow invokes `bash scripts/validate.sh`, resolving the earlier `Permission denied` launch failure.
 
 Verified processor versions:
 
 - libxml 2.9.14
 - libxslt 1.1.39
 - libexslt 0.8.21
-- `xsltproc` from Ubuntu 24.04
 
-The independent EXSLT `exsl:document` probe passed. All 50 original-theme transformations completed successfully. Output assertions passed 45/50 runs; the five failures were all the empty-gallery dangling `CollectionsPage2.html` link. The generated baseline report was uploaded as artifact ID `16179803354`.
+The independent EXSLT `exsl:document` probe passed. All 50 original-theme transformations completed successfully. Output assertions passed 45/50 runs; the five failures were all the empty-gallery dangling `CollectionsPage2.html` link. Generated XHTML and CSS parser checks passed. The baseline JSON report was uploaded as artifact ID `16180372684`.
 
 ## Security and accessibility findings
 
@@ -51,7 +50,7 @@ Generated image elements had alt attributes. The measured `urlColor` on `navigat
 
 ## Performance baseline
 
-Ten synthetic scenarios were executed five times each. Overall median transformation time was 0.005042 seconds; overall median peak RSS was 7,614 KiB. Detailed per-fixture metrics are in [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md). These measurements do not include browser rendering or real KIPI exports.
+Ten synthetic scenarios were executed five times each. Latest aggregate run median transformation time was 0.00417 seconds and median peak RSS was 7,676 KiB. Detailed per-fixture output metrics are in [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md). These measurements do not include browser rendering or real KIPI exports.
 
 ## Roadmap preservation
 

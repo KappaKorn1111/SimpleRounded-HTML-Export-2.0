@@ -5,18 +5,23 @@
 **Processor:** `xsltproc`, libxslt 1.1.39, libxml 2.9.14, libexslt 0.8.21.  
 **Method:** five repeated transformations per synthetic scenario; 50 successful transformation invocations. Wall time uses Python `perf_counter`; peak RSS uses GNU `/usr/bin/time`.
 
-## Aggregate
+## Latest aggregate run
+
+Run [48089863771](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48089863771), commit `a02ecc040feb33c799ccf6cefee4bd9223d1b69e`:
 
 | Metric | Observed |
 |---|---:|
 | Transformation invocations | 50 / 50 successful |
 | Transformation success rate | 100% |
-| Overall median wall time | 0.005042 s |
-| Overall median peak RSS | 7,614 KiB |
+| Overall median wall time | 0.00417 s |
+| Overall median peak RSS | 7,676 KiB |
 | Output assertion result | 45 / 50 runs passed (90%) |
 | Output assertion failure | Empty gallery: dangling `CollectionsPage2.html` link |
+| Generated XHTML/CSS parser checks | No parse errors in generated outputs |
 
-## Per-fixture medians and output sizes
+## Per-fixture output sizes
+
+The following per-fixture byte/file counts and timing samples were captured in run [48089418285](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48089418285), with the same Ubuntu/libxslt toolchain and five repeats per scenario. Timing variation across hosted runner invocations is expected.
 
 | Fixture | Median time (s) | Median peak RSS (KiB) | Files | HTML files | HTML bytes | Generated CSS bytes | JS bytes |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -35,4 +40,4 @@ File counts include generated HTML/CSS and copied static theme/media resources i
 
 ## Limits
 
-These measurements characterize small synthetic fixtures on one hosted runner. They are not representative production capacity figures. Browser rendering, cold/warm cache distinctions, 1k/5k-image galleries, and real KIPI exports were not measured. Do not compare candidate performance to this baseline until the same fixtures, runner, processor, and assertions are used.
+These measurements characterize small synthetic fixtures on one hosted runner. They are not representative production capacity figures. Browser rendering, 1k/5k-image galleries, and real KIPI exports were not measured. Do not compare candidate performance to this baseline until the same fixtures, runner, processor, and assertions are used.

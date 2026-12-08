@@ -3,7 +3,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$ROOT/artifacts"
 
-docker run --rm --shm-size=256m \
+docker run --rm -i --shm-size=256m \
   -v "$ROOT:/workspace:ro" \
   -v "$ROOT/artifacts:/artifacts" \
   opensuse/leap:15.0 bash -s <<'INNER'

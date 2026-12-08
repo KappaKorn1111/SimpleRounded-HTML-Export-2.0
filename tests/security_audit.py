@@ -66,13 +66,14 @@ def write_gallery(path: Path, filename: str, *, name="Probe", description="Synth
         ET.SubElement(image, "thumbnail", {"fileName": f"thumb-probe-{index:05}.svg", "width": "16", "height": "16"})
     ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
-def run_xslt(xml: Path, outdir: Path, *, params=None, nonet=True, timeout=30, limits=False):
+def run_xslt(xml: Path, outdir: Path, *, params=None, nonet=True, timeout=30, limits=False, extra_args=()):
     outdir.mkdir(parents=True, exist_ok=True)
     (outdir / "SimpleRounded").mkdir(exist_ok=True)
     selected = dict(PARAMS if params is None else params)
     command = [shutil.which("xsltproc") or "xsltproc"]
     if nonet:
         command.append("--nonet")
+    command.extend(extra_args)
     for key, value in selected.items():
         command += ["--stringparam", key, str(value)]
     command += ["-o", str(outdir / "index.html"), str(XSL), str(xml)]
@@ -181,10 +182,17 @@ def main():
         make_outdir(parameter_out, "parameter-xxe")
         parameter_result = run_xslt(parameter_xml, parameter_out, nonet=True)
         parameter_expanded = "PARAMETER-ENTITY-CANARY-65d1" in generated_html_text(parameter_out)
+        novalid_out = work / "parameter-entity-novalid-output"
+        make_outdir(novalid_out, "parameter-xxe")
+        novalid_result = run_xslt(parameter_xml, novalid_out, nonet=True, extra_args=("--novalid",))
+        novalid_expanded = "PARAMETER-ENTITY-CANARY-65d1" in generated_html_text(novalid_out)
         report["probes"]["external_parameter_entity_local_dtd"] = {
             "status": "CONFIRMED" if parameter_expanded else "NOT_REPRODUCED",
             "xsltproc_nonet": parameter_result,
             "parameter_entity_expanded": parameter_expanded,
+            "novalid_result": novalid_result,
+            "novalid_suppressed_external_parameter_entity": not novalid_expanded,
+            "novalid_output_expanded_entity": novalid_expanded,
         }
         if parameter_expanded:
             report["confirmed_findings"].append({"id":"SEC-02","finding":"External parameter entity loading from local DTD","severity":"High","mitigation_tested":"--nonet did not block local external DTD/entity loading","remediation_phase":8})
@@ -236,7 +244,6 @@ def main():
         baseline.create_fixture(traversal_xml, [("Traversal", "../outside", 1, {})])
         traversal_root = work / "traversal-output"
         make_outdir(traversal_root, "../outside")
-        (work / "outside").mkdir(exist_ok=True)
         traversal_result = run_xslt(traversal_xml, traversal_root)
         escaped_file = work / "outside" / "image-001.svg.html"
         escaped = escaped_file.is_file()
@@ -293,8 +300,12 @@ def main():
         readonly_out = work / "readonly-output"
         make_outdir(readonly_out, "readonly")
         os.chmod(readonly_out, 0o555)
+        os.chmod(readonly_out / "SimpleRounded", 0o555)
+        os.chmod(readonly_out / "readonly", 0o555)
         readonly_result = run_xslt(readonly_xml, readonly_out)
         os.chmod(readonly_out, 0o755)
+        os.chmod(readonly_out / "SimpleRounded", 0o755)
+        os.chmod(readonly_out / "readonly", 0o755)
         report["probes"]["read_only_output_directory"] = {
             "status": "BLOCKED_WRITE" if readonly_result["returncode"] not in (0, None) else "WRITE_SUCCEEDED",
             "result": readonly_result,
@@ -340,7 +351,7 @@ def main():
         injection_out = work / "injection-output"
         make_outdir(injection_out, "injection")
         injection_result = run_xslt(injection_xml, injection_out)
-        page = injection_out / "injection" / "probe-00001.svg.html"
+        page = injection_out / "injection" / "image-001.svg.html"
         injection_html = page.read_text(encoding="utf-8", errors="replace") if page.exists() else ""
         parsed = ProbeParser()
         parsed.feed(injection_html)

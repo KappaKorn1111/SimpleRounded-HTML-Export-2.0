@@ -2,7 +2,7 @@ name: Validate
 
 on:
   push:
-    branches: [modernization-v2]
+    branches: [modernization-v2, compatibility-baseline-import]
   pull_request:
     branches: [modernization-v2]
   workflow_dispatch:
@@ -13,6 +13,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -21,13 +22,24 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y \
-            libxml2-utils xsltproc tidy python3-tinycss2
+            libxml2-utils xsltproc tidy python3-lxml python3-tinycss2 nodejs
 
-      - name: Set up Node.js for conditional JavaScript linting
-        if: ${{ hashFiles('**/*.js', '**/*.mjs', '**/*.cjs') != '' }}
-        uses: actions/setup-node@v4
+      - name: Verify toolchain
+        run: |
+          command -v xmllint
+          command -v xsltproc
+          command -v tidy
+          command -v python3
+          command -v node
+
+      - name: Validate original baseline and fixtures
+        run: bash scripts/validate.sh
+
+      - name: Upload baseline report when produced
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          node-version: '22'
-
-      - name: Validate XML, XSLT, HTML, CSS, and JavaScript when present
-        run: ./scripts/validate.sh
+          name: phase-1-baseline-report
+          path: artifacts/baseline-report.json
+          if-no-files-found: warn
+          retention-days: 30

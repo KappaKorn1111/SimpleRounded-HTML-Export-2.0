@@ -1,7 +1,7 @@
 # Accessibility audit — original generated gallery
 
 **Scope:** baseline audit only; no theme/XSLT remediation performed.  
-**Final browser evidence:** GitHub Actions run 48114680108, artifact ID 16192727221.  
+**Final browser evidence:** GitHub Actions run 48116763184, artifact ID 16191928274.  
 **Fixture:** four-image synthetic gallery shaped from historical upstream gh-pages/gallery.xml; original unmodified XSLT.  
 **Toolchain:** Playwright 1.65.2, axe-core 4.14.1, Chromium headless, Ubuntu 24.04.
 

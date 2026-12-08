@@ -121,13 +121,39 @@ def scenarios():
     }
 
 def parse_parameters():
-    text = DESKTOP.read_text(encoding="utf-8")
-    names = re.findall(r"^\[X-HTMLExport Parameter ([^\]]+)\]$", text, re.M)
-    expected = {"titlebar", "thumbnailsPerPage", "homepage", "homepageUrl",
-                "background", "content-bgc", "listBackground", "navigationColor",
-                "thumbBorderColor", "urlColor"}
-    if set(names) != expected or len(names) != 10:
+    desktop = DESKTOP.read_text(encoding="utf-8")
+    stylesheet = XSL.read_text(encoding="utf-8")
+    names = re.findall(r"^\[X-HTMLExport Parameter ([^\]]+)\]$", desktop, re.M)
+    expected = {
+        "titlebar": ("string", "Gallery"),
+        "thumbnailsPerPage": ("int", "15"),
+        "homepage": ("string", ""),
+        "homepageUrl": ("string", ""),
+        "background": ("color", "#3e674c"),
+        "content-bgc": ("color", "#d8ffd3"),
+        "listBackground": ("color", "#78ca97"),
+        "navigationColor": ("color", "#a7dccf"),
+        "thumbBorderColor": ("color", "#41696d"),
+        "urlColor": ("color", "#519e64"),
+    }
+    if set(names) != set(expected) or len(names) != 10:
         raise AssertionError(f"KIPI parameter declaration mismatch: {names}")
+    for name, (expected_type, expected_default) in expected.items():
+        match = re.search(r"^\[X-HTMLExport Parameter " + re.escape(name) + r"\]([\s\S]*?)(?=^\[|\Z)", desktop, re.M)
+        if not match:
+            raise AssertionError(f"Missing KIPI parameter section: {name}")
+        block = match.group(1)
+        type_match = re.search(r"^Type=(.*)$", block, re.M)
+        default_match = re.search(r"^Default=(.*)$", block, re.M)
+        actual_type = type_match.group(1).strip() if type_match else None
+        actual_default = default_match.group(1).strip() if default_match else None
+        if (actual_type, actual_default) != (expected_type, expected_default):
+            raise AssertionError(f"{name}: expected {(expected_type, expected_default)}, got {(actual_type, actual_default)}")
+    if not re.search(r"^Min=1$", desktop, re.M) or not re.search(r"^Max=75$", desktop, re.M):
+        raise AssertionError("thumbnailsPerPage range must remain 1..75")
+    for localization in ("i18nOriginalImage", "i18nNext", "i18nPrevious", "i18nCollectionList"):
+        if "$" + localization not in stylesheet:
+            raise AssertionError(f"Missing localization parameter use: {localization}")
     return names
 
 def expected_for(definitions):

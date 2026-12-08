@@ -1,7 +1,22 @@
 # SimpleRounded HTML Export 2.0
 
-Modernization work is carried out on the `modernization-v2` branch. The original theme is the compatibility baseline; preserve its XSLT 1.0 execution interface, KIPI parameters, EXSLT multi-document behavior, and gallery path conventions.
+Modernization is developed on `modernization-v2`; the imported original source and Phase 1 verification work are currently carried on `compatibility-baseline-import` pending PR #1.
 
-Development environment setup and validation commands are documented in [docs/development.md](docs/development.md).
+The original theme is preserved as an unmodified compatibility baseline. The executable verification harness uses the original XSLT 1.0 stylesheet and libxslt/EXSLT. See:
 
-**Current repository limitation:** this repository does not yet include the original theme source, preview assets, or KIPI XML fixtures. The validation workflow is prepared to check relevant files when added, but it does not claim gallery-generation regression coverage yet.
+- [Compatibility baseline](docs/compatibility-baseline.md)
+- [Phase 1 reconciliation](docs/PHASE_1_RECONCILIATION.md)
+- [Development setup](docs/development.md)
+- [Test strategy and fixture policy](docs/QA_TEST_STRATEGY.md)
+- [Performance baseline](docs/PERFORMANCE_BASELINE.md)
+- [Security audit](docs/SECURITY_AUDIT.md)
+
+Run the current validation harness from the repository root:
+
+```sh
+bash scripts/validate.sh
+```
+
+The harness executes ten checked-in synthetic XML fixtures against the original stylesheet, validates generated output references, captures repeated performance measurements, and runs controlled security probes. Synthetic fixtures are not actual digiKam/KIPI exports.
+
+**Phase 1 gate:** PASS — the Revision 2 audit is complete and Phase 2 is authorized. The original empty-gallery defect, security findings, accessibility failures, runner toolchain risks and blocked legacy KIPI host integration remain explicitly documented and are not claimed fixed. Phase 2 proceeds on a separate branch; PR #1 remains draft and unmerged.

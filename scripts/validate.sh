@@ -6,71 +6,54 @@ cd "$ROOT"
 
 require_command() {
   command -v "$1" >/dev/null 2>&1 || {
-    echo "Required command not found: $1" >&2
+    echo "ERROR: required command not found: $1" >&2
     exit 1
   }
 }
 
-validate_glob() {
-  local description="$1"
-  shift
-  local files=() file
-  for file in "$@"; do
-    [[ -f "$file" ]] && files+=("$file")
+require_command xmllint
+require_command xsltproc
+require_command tidy
+require_command python3
+require_command node
+
+echo "== Toolchain =="
+xsltproc --version 2>&1 | head -n 2
+xmllint --version 2>&1 | head -n 1
+tidy -v 2>&1 | head -n 1
+python3 --version
+node --version
+
+echo "== XML and XSLT well-formedness =="
+find SimpleRounded tests/fixtures -type f \( -name '*.xml' -o -name '*.xsl' -o -name '*.xslt' \) -print0 |
+  while IFS= read -r -d '' file; do
+    xmllint --noout --nonet "$file"
+    echo "PASS: $file"
   done
-  if ((${#files[@]} == 0)); then
-    echo "SKIP: no $description files found (source import is pending)."
-    return
-  fi
-  printf 'Checking %s: %s\n' "$description" "${files[*]}"
-  for file in "${files[@]}"; do
-    case "$description" in
-      XML|XSLT) xmllint --noout --nonet "$file" ;;
-      HTML) tidy -quiet -errors -xml "$file" ;;
-      CSS) python3 - "$file" <<'PY'
-import sys
+
+echo "== Original XSLT executable baseline =="
+python3 tests/run_baseline.py --report artifacts/baseline-report.json
+
+echo "== Controlled security verification =="
+python3 tests/security_audit.py --report artifacts/security-report.json
+
+echo "== CSS syntax =="
+python3 - <<'PY'
+from pathlib import Path
 try:
     import tinycss2
 except ImportError as exc:
-    raise SystemExit("python3-tinycss2 is required for CSS validation") from exc
-
-path = sys.argv[1]
-with open(path, encoding="utf-8") as source:
-    tokens = tinycss2.parse_stylesheet(source.read(), skip_whitespace=True, skip_comments=True)
-errors = [token for token in tokens if token.type == "error"]
-if errors:
-    for error in errors:
-        print(f"{path}:{error.source_line}:{error.source_column}: {error.message}", file=sys.stderr)
-    raise SystemExit(1)
+    raise SystemExit("ERROR: python3-tinycss2 is required") from exc
+for path in sorted(Path("SimpleRounded").glob("*.css")):
+    tokens = tinycss2.parse_stylesheet(path.read_text(encoding="utf-8"),
+                                       skip_whitespace=True, skip_comments=True)
+    errors = [token for token in tokens if token.type == "error"]
+    if errors:
+        raise SystemExit(f"CSS parse errors in {path}: {errors}")
+    print(f"PASS: {path}")
 PY
-        ;;
-    esac
-  done
-}
 
-require_command xmllint
-require_command tidy
-require_command xsltproc
-require_command python3
+echo "== JavaScript syntax =="
+node --check SimpleRounded/niftycube.js
 
-# Find source and generated files without requiring optional directories to exist.
-mapfile -d '' xml_files < <(find . -type f -name '*.xml' -not -path './.git/*' -print0)
-mapfile -d '' xsl_files < <(find . -type f \( -name '*.xsl' -o -name '*.xslt' \) -not -path './.git/*' -print0)
-mapfile -d '' html_files < <(find . -type f \( -name '*.html' -o -name '*.htm' \) -not -path './.git/*' -print0)
-mapfile -d '' css_files < <(find . -type f -name '*.css' -not -path './.git/*' -print0)
-mapfile -d '' js_files < <(find . -type f \( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \) -not -path './.git/*' -print0)
-
-validate_glob XML "${xml_files[@]}"
-validate_glob XSLT "${xsl_files[@]}"
-validate_glob HTML "${html_files[@]}"
-validate_glob CSS "${css_files[@]}"
-
-if ((${#js_files[@]})); then
-  require_command npx
-  echo "Linting JavaScript: ${js_files[*]}"
-  npx --yes eslint@9 --no-config-lookup --no-ignore --rule 'no-undef:error' --rule 'no-unreachable:error' "${js_files[@]}"
-else
-  echo "SKIP: no JavaScript files found; ESLint is only invoked when JavaScript exists."
-fi
-
-echo "Validation completed. No transformation or gallery-generation tests can run until the original theme source and representative KIPI XML fixtures are imported."
+echo "Validation completed."

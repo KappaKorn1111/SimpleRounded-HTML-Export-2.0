@@ -1,0 +1,10 @@
+# Generated gallery output
+index.html
+SimpleRounded/layout.css
+**/Page*.html
+**/*.html
+
+# Local benchmark and CI outputs
+benchmark-results/
+perf/
+artifacts/

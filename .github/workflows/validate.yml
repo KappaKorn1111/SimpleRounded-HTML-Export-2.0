@@ -2,7 +2,7 @@ name: Validate
 
 on:
   push:
-    branches: [modernization-v2]
+    branches: [modernization-v2, compatibility-baseline-import]
   pull_request:
     branches: [modernization-v2]
   workflow_dispatch:
@@ -13,21 +13,89 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Install system validation tools
+      - name: Install XML, XSLT, XHTML, and CSS validation tools
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y \
             libxml2-utils xsltproc tidy python3-tinycss2
 
-      - name: Set up Node.js for conditional JavaScript linting
-        if: ${{ hashFiles('**/*.js', '**/*.mjs', '**/*.cjs') != '' }}
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: Validate XML, XSLT, HTML, CSS, and JavaScript when present
-        run: ./scripts/validate.sh
+      - name: Verify toolchain
+        run: |
+          command -v xmllint
+          command -v xsltproc
+          command -v tidy
+          command -v python3
+          command -v node
+          command -v npm
+
+      - name: Inventory available digiKam and KIPI packages
+        run: python3 tests/check_kipi_environment.py
+
+      - name: Validate original baseline, fixtures, and controlled security probes
+        run: bash scripts/validate.sh
+
+      - name: Prepare deterministic gallery for browser checks
+        run: |
+          mkdir -p artifacts
+          python3 tests/prepare_browser_gallery.py "$RUNNER_TEMP/sr-browser-gallery"
+
+      - name: Install pinned browser accessibility test dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/sr-browser-audit" artifacts
+          printf '%s\n' '{"private":true,"dependencies":{"playwright":"1.65.2","axe-core":"4.14.1"}}' \
+            > "$RUNNER_TEMP/sr-browser-audit/package.json"
+          npm install --prefix "$RUNNER_TEMP/sr-browser-audit" --package-lock-only --ignore-scripts
+          npm ci --prefix "$RUNNER_TEMP/sr-browser-audit" --ignore-scripts
+          npm audit --prefix "$RUNNER_TEMP/sr-browser-audit" --json > artifacts/browser-test-dependency-audit.json
+          echo "BROWSER_AUDIT_MODULES=$RUNNER_TEMP/sr-browser-audit/node_modules" >> "$GITHUB_ENV"
+
+      - name: Install Chromium for headless accessibility verification
+        run: "$RUNNER_TEMP/sr-browser-audit/node_modules/.bin/playwright install --with-deps chromium"
+
+      - name: Run responsive, keyboard, semantic, and axe accessibility checks
+        run: node tests/browser_accessibility.cjs "$RUNNER_TEMP/sr-browser-gallery" artifacts/accessibility-browser-report.json
+
+      - name: Scan repository dependency manifests and files with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          format: json
+          output: artifacts/trivy-filesystem-vulnerability-report.json
+          exit-code: '1'
+
+      - name: Scan Ubuntu runner OS packages with Trivy rootfs
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: rootfs
+          scan-ref: /
+          vuln-type: os
+          scanners: vuln
+          format: json
+          output: artifacts/trivy-ubuntu-rootfs-vulnerability-report.json
+          exit-code: '0'
+
+      - name: Upload Phase 1 test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-1-revision-2-evidence
+          path: |
+            artifacts/*.json
+            artifacts/*.png
+          if-no-files-found: warn
+          retention-days: 30

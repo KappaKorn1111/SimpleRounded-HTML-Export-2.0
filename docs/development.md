@@ -1,40 +1,77 @@
 # Development and validation
 
-This modernization branch keeps the original XSLT 1.0/KIPI interface as its compatibility target. The target repository currently contains only its initial `README.md`; the original theme files and representative KIPI XML fixtures have not yet been imported. Consequently, the current CI validates any source files added to the branch but does not claim that gallery transformations or output equivalence have been tested.
+## Supported CI toolchain
 
-## Required tools
+The GitHub Actions workflow runs on Ubuntu 24.04 and installs:
+- libxml2-utils (xmllint)
+- xsltproc with libxslt/libexslt (XSLT 1.0 and EXSLT)
+- tidy (generated XHTML validation)
+- python3 and python3-tinycss2 (fixture assertions, security probes, report logic, CSS parser)
+- Node.js 22 (JavaScript syntax and Playwright runner)
+- pinned Playwright 1.65.2 and axe-core 4.14.1 for headless browser checks
+- Trivy v0.77.0 for repository and OS-package vulnerability reporting
 
-CI uses Ubuntu 24.04 and installs the following system packages:
+The original application does not use a JavaScript framework, backend service, application package manager, or application dependency manifest.
 
-- `libxml2-utils` (`xmllint`) for XML well-formedness checks
-- `xsltproc` (libxslt) as the XSLT 1.0/EXSLT development processor
-- `tidy` for generated XHTML/HTML checks
-- `python3-tinycss2` for CSS syntax parsing
-- Node.js 22 and ESLint 9 only when JavaScript files are present
+## Local baseline setup (Ubuntu 24.04)
 
-For local development on Ubuntu 24.04, run:
+Install the XML/XSLT and CSS tools:
 
-```sh
+\`\`\`sh
 sudo apt-get update
-sudo apt-get install --no-install-recommends libxml2-utils xsltproc tidy python3-tinycss2
-# Optional, only if editing JavaScript:
-sudo apt-get install nodejs npm
-./scripts/validate.sh
-```
+sudo apt-get install --no-install-recommends \
+  libxml2-utils xsltproc tidy python3-tinycss2
+# Install Node.js 22 separately if unavailable.
+bash scripts/validate.sh
+\`\`\`
 
-The repository intentionally has no Node package manifest or runtime JavaScript dependencies. Conditional ESLint invocation uses ESLint 9 through `npx`; use Node.js 22 as in CI.
+Invoke the validation script through Bash. Its Git mode is 100644; do not run it as ./scripts/validate.sh.
 
-## Checks
+## Baseline and security validation
 
-`./scripts/validate.sh`:
+\`\`\`sh
+bash scripts/validate.sh
+\`\`\`
 
-- checks XML and XSLT files for well-formed XML using `xmllint --nonet`;
-- checks available `.html`/`.htm` files using HTML Tidy's XML mode, suitable for the original XHTML output;
-- parses CSS with `tinycss2` and fails on CSS syntax errors;
-- runs ESLint for JavaScript files if any exist.
+This command:
+1. checks required tools and prints processor versions;
+2. parses original XSLT and checked-in fixture XML using xmllint --nonet;
+3. asserts ten KIPI parameter declarations, types, defaults and thumbnail range;
+4. independently probes exsl:document support;
+5. executes ten synthetic fixture scenarios five times each (50 transformations);
+6. checks generated pages, local resource references, pagination, alt attributes and generated XHTML/CSS;
+7. records performance timing, peak RSS, output bytes and file counts;
+8. runs controlled local XXE, network entity, EXSLT path, URL, overwrite, metadata-injection and bounded stress probes;
+9. writes artifacts/baseline-report.json and artifacts/security-report.json.
 
-The script does not invoke XSLT transformations until compatible sample KIPI XML fixtures are checked in. Once fixtures are available, add explicit `xsltproc` runs with the original external KIPI parameters and verify generated page names, paths, navigation, and pagination. Avoid using `--nonet` for a transform if its runtime needs an external DTD; current checks only parse source files.
+The empty-gallery dangling CollectionsPage2.html reference is a confirmed original defect. Only that exact empty-gallery failure is classified XFAIL. It remains in the report and is not counted as a successful assertion. Any unexpected output assertion failure or transformation error exits nonzero.
 
-## Compatibility gate
+## Browser accessibility and security scans
 
-Do not treat successful syntax validation as proof of KIPI compatibility. Before changing the transformation, import the original theme unchanged, identify the exact supported host/libxslt versions, and add fixtures covering single- and multi-collection galleries, pagination boundaries, missing optional image metadata, and relative paths. Preserve existing parameter identifiers and output directory/file conventions.
+The complete CI workflow additionally:
+- creates a disposable browser gallery using tests/prepare_browser_gallery.py;
+- installs pinned Playwright/axe packages in RUNNER_TEMP and runs tests/browser_accessibility.cjs;
+- captures semantic, axe, keyboard, hover/focus, viewport and CSS zoom simulation results;
+- runs npm audit against browser test tooling;
+- runs Trivy filesystem and rootfs OS-package vulnerability scans;
+- uploads JSON reports and screenshots as the phase-1-revision-2-evidence artifact.
+
+The workflow is the authoritative reproducible browser/SCA lane. The local baseline command alone does not run those browser and Trivy steps. Do not interpret missing local artifacts as successful checks.
+
+## Fixture and compatibility boundary
+
+Ten checked-in XML cases are synthetic and follow the historical upstream gh-pages/gallery.xml structure. They are not captured from a live digiKam/KIPI export. No actual host theme discovery, host parameter injection, exporter metadata or host-created output directories have been verified.
+
+digiKam 6.0 dropped KIPI plugin support; digiKam 5.9.0 was the last KIPI-capable release. An actual host test must use a compatible legacy runtime and record exact digiKam, KIPI plugin, Qt and libxslt versions.
+
+## Reports and artifacts
+
+- artifacts/baseline-report.json — transform and regression metrics, XFAIL classification and output manifests.
+- artifacts/security-report.json — controlled security probes and bounded stress tests.
+- artifacts/accessibility-browser-report.json — axe, DOM, keyboard and responsive results.
+- artifacts/browser-test-dependency-audit.json — npm dependency audit.
+- artifacts/trivy-filesystem-vulnerability-report.json — repository dependency/file scan.
+- artifacts/trivy-ubuntu-rootfs-vulnerability-report.json — Ubuntu OS package scan.
+- accessibility-detail-320.png and accessibility-detail-1440.png — browser screenshots.
+
+CI retains reports on failed runs using an always-run artifact upload step. A completed workflow means the checks ran; it does not mean confirmed legacy vulnerabilities or accessibility defects have been fixed.

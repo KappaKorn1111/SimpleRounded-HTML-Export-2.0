@@ -288,7 +288,20 @@ async function main() {
   await page.goto(detailUrl, { waitUntil: "load" });
   const nextLink = page.locator("#imageNavigationBox a").filter({ hasText: "Next" }).first();
   if (await nextLink.count()) {
+    await nextLink.hover();
+    results.interactive_styles.detail_next_hover = await nextLink.evaluate(el => {
+      const style = getComputedStyle(el);
+      return { color: style.color, backgroundColor: style.backgroundColor };
+    });
     await nextLink.focus();
+    results.interactive_styles.detail_next_focus = await nextLink.evaluate(el => {
+      const style = getComputedStyle(el);
+      return {
+        color: style.color, backgroundColor: style.backgroundColor,
+        outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth,
+        outlineColor: style.outlineColor
+      };
+    });
     const nextWait = page.waitForURL(url => url.pathname.endsWith("/album/image-002.svg.html"), { timeout: 8000 }).then(() => true).catch(() => false);
     await page.keyboard.press("Enter");
     const nextActivated = await nextWait;

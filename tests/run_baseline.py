@@ -457,6 +457,9 @@ def main():
         report_path.parent.mkdir(parents=True, exist_ok=True)
         report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(f"Report written: {report_path.relative_to(ROOT)}")
+        print("BASELINE_REPORT_JSON_BEGIN")
+        print(json.dumps(report, indent=2))
+        print("BASELINE_REPORT_JSON_END")
         print(f"TRANSFORMATIONS: {successful_runs} successful; "
               f"median {statistics.median(samples_time):.5f}s; "
               f"median peak RSS {statistics.median(samples_memory):.0f} KiB")

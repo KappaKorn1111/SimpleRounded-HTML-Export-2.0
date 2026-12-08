@@ -16,6 +16,7 @@
 | SEC-05 | Absolute EXSLT output destination | Yes | High | XML-controlled absolute collection fileName wrote into a different absolute destination inside test TemporaryDirectory | No destination allowlist in original XSLT | 8 |
 | SEC-06 | Existing generated output overwrite | Yes | Medium | Transformation replaced a disposable pre-existing SimpleRounded/layout.css sentinel | No collision policy in original XSLT | 8 |
 | SEC-07 | Unsafe homepage URL schemes emitted | Yes | High | javascript:, data:, file:, malformed, whitespace-prefixed, mixed-case and percent-encoded cases were supplied; URL values are emitted without policy validation | No URL allowlist or canonicalization in original XSLT | 8 |
+| SEC-08 | Image filename path traversal through full/@fileName | Yes | High | XML-controlled image filename caused an EXSLT output page to be written outside the gallery output root; an untrusted thumbnail reference was also emitted | No filename canonicalization or output-root check in original XSLT | 8 |
 
 The exact inputs, test return codes, stderr, URLs, canary observations, destinations and per-case outcomes are recorded in security-report.json. Writes were confined to temporary test roots; no real user files, credentials or system secrets were read.
 
@@ -31,6 +32,9 @@ The exact inputs, test return codes, stderr, URLs, canary observations, destinat
 | Relative output path traversal | Confirmed | ../ fileName wrote outside requested gallery root |
 | Absolute output path | Confirmed | XML-derived absolute destination accepted |
 | Existing output overwrite | Confirmed | disposable CSS sentinel replaced |
+| EXSLT secondary-write restriction (--nowrite) | Verified but incompatible as a general fix | The processor denied both the image-page output and the required generated layout.css; transformation exited 11 and did not create root output |
+| Overwrite protection (--nowrite) | Verified but incompatible as a general fix | A disposable existing CSS sentinel remained unchanged, but the transformation failed because all EXSLT writes were denied |
+| Image full/@fileName path traversal | Confirmed | XML value wrote outside the gallery root within the disposable temp root and emitted an untrusted thumbnail reference |
 | Read-only output permissions | Write blocked | xsltproc emitted I/O error when output directories were chmod 0555; runner privilege caveat applies |
 | URL policy | Missing | values emitted without scheme allowlist; see URL-case array in JSON |
 | HTML/JavaScript metadata injection | Escaped in tested text context | synthetic script/img payload remained escaped; no injected script element or onerror attribute was observed |
@@ -56,7 +60,9 @@ A later host/transformer integration should:
 
 ## Severity and remediation
 
-SEC-01 through SEC-05 and SEC-07 are High baseline findings; SEC-06 is Medium. None is fixed by this audit. The network-only mitigation and external-parameter-entity test do not make the complete processing path safe.
+SEC-01 through SEC-05, SEC-07 and SEC-08 are High baseline findings; SEC-06 is Medium. None is fixed by this audit. The network-only mitigation and external-parameter-entity test do not make the complete processing path safe.
+
+The tests additionally exercised libxslt's --nowrite security restriction. It blocks EXSLT secondary writes and preserves an existing CSS sentinel, but it also denies the stylesheet's required layout.css and image-page outputs (exit code 11). This option is therefore a deny-all-write control, not a compatible fix for a gallery transformation that must create multiple output documents. A suitable later mitigation must narrowly constrain EXSLT writes to a canonical destination root while permitting the required output set.
 
 Application remediation is assigned to Phase 8 — Security and reliability, with parser/transform boundary work in Phase 3. No modification was made to the original XSLT, desktop metadata, theme CSS/JS or license to conceal the findings.
 
@@ -91,4 +97,4 @@ The filesystem scan contained no result entries because the repository has no ap
 
 ### Scan evidence
 
-The scan run is [48113420463](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48113420463), artifact ID [16192965459](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48113420463/artifacts/16192965459). It includes security-report.json, baseline-report.json, accessibility-browser-report.json, browser dependency audit, Trivy filesystem/rootfs reports and screenshots. The raw scan results are the source of truth; this markdown summarizes rather than replaces them.
+The latest full Revision 2 run is [48114680108](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48114680108), artifact ID [16192727221](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48114680108/artifacts/16192727221). It includes the additional image filename traversal and --nowrite restriction tests as well as the prior reports. It includes security-report.json, baseline-report.json, accessibility-browser-report.json, browser dependency audit, Trivy filesystem/rootfs reports and screenshots. The raw scan results are the source of truth; this markdown summarizes rather than replaces them.

@@ -138,7 +138,7 @@ trap cleanup EXIT
 
 win=""
 for i in $(seq 1 80); do
-  win=$(xdotool search --onlyvisible --name 'Show[Ff]oto' 2>/dev/null | head -1 || true)
+  win=$(xdotool search --onlyvisible --name '[Ss]how[Ff]oto' 2>/dev/null | head -1 || true)
   test -n "$win" && break
   sleep 0.5
 done

@@ -273,3 +273,9 @@ Path("/artifacts/legacy-kipi-integration.json").write_text(json.dumps(report,ind
 print(json.dumps(report,indent=2,ensure_ascii=False))
 PY
 INNER
+
+for evidence in   "$ROOT/artifacts/legacy-host-original.json"   "$ROOT/artifacts/legacy-host-hardened.json"   "$ROOT/artifacts/legacy-kipi-integration.json"; do
+  test -s "$evidence" || { echo "ERROR: mandatory legacy evidence missing: $evidence" >&2; exit 1; }
+  python3 -m json.tool "$evidence" >/dev/null
+  echo "LEGACY_EVIDENCE_OK: $evidence"
+done

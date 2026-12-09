@@ -140,10 +140,23 @@ win=""
 for i in $(seq 1 80); do
   win=$(xdotool search --onlyvisible --name '[Ss]how[Ff]oto' 2>/dev/null | head -1 || true)
   test -n "$win" && break
+  if ! kill -0 "$app" 2>/dev/null; then
+    set +e
+    wait "$app"
+    app_rc=$?
+    set -e
+    echo "LEGACY_SHOWFOTO_EXITED_BEFORE_WINDOW: rc=$app_rc" >&2
+    cat /tmp/showfoto.log >&2 || true
+    exit 24
+  fi
   sleep 0.5
 done
 if test -z "$win"; then
   echo "LEGACY_SHOWFOTO_WINDOW_NOT_FOUND" >&2
+  ps -p "$app" -o pid,ppid,state,etime,args >&2 || true
+  echo "LEGACY_ALL_X11_WINDOWS:" >&2
+  xdotool search --name '.*' getwindowname >&2 || true
+  echo "LEGACY_VISIBLE_X11_WINDOWS:" >&2
   xdotool search --onlyvisible --name '.*' getwindowname >&2 || true
   cat /tmp/showfoto.log >&2 || true
   exit 23

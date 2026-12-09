@@ -146,7 +146,7 @@ xdotool windowactivate --sync "$win"
 # Dismiss optional nonfatal splash/repository dialogs, then invoke the 5.9 shortcut.
 xdotool key Escape || true
 sleep 0.5
-xdotool key --window "$win" alt+shift+h
+xdotool key --window "$win" ctrl+alt+shift+h
 
 wiz=""
 for i in $(seq 1 80); do
@@ -154,7 +154,12 @@ for i in $(seq 1 80); do
   test -n "$wiz" && break
   sleep 0.5
 done
-test -n "$wiz"
+if test -z "$wiz"; then
+  echo "LEGACY_WIZARD_NOT_FOUND: ShowFoto HTML Gallery command did not open wizard" >&2
+  xdotool search --onlyvisible --name '.*' getwindowname >&2 || true
+  cat /tmp/showfoto.log >&2 || true
+  exit 22
+fi
 xdotool windowactivate --sync "$wiz"
 
 # Intro -> Selection -> Theme -> Parameters -> Image Settings -> Output -> Final.

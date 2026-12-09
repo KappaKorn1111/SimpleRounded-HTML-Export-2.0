@@ -10,6 +10,9 @@ docker run --rm -i --shm-size=256m \
 set -euo pipefail
 export LANG=C.UTF-8
 export QT_QPA_PLATFORM=xcb
+export QT_OPENGL=software
+export LIBGL_ALWAYS_SOFTWARE=1
+export QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu
 zypper --non-interactive rr -a >/dev/null 2>&1 || true
 zypper --non-interactive ar -G https://download.opensuse.org/distribution/leap/15.0/repo/oss/ leap15-oss
 zypper --non-interactive refresh
@@ -30,6 +33,7 @@ export XDG_CACHE_HOME=/tmp/legacy-xdg-cache
 export XDG_RUNTIME_DIR=/tmp/legacy-runtime
 mkdir -p "$XDG_DATA_HOME/digikam/themes/SimpleRounded" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
+printf '[System]\\nsoftwareOpenGL=true\\n' >"$XDG_CONFIG_HOME/digikam_systemrc"
 THEME="$XDG_DATA_HOME/digikam/themes/SimpleRounded"
 cp /workspace/SimpleRounded/SimpleRounded.desktop "$THEME/SimpleRounded.desktop"
 cp /workspace/SimpleRounded/niftyCorners.css "$THEME/niftyCorners.css"
@@ -167,6 +171,10 @@ if test -z "$win"; then
   cat /tmp/showfoto.log >&2 || true
   echo "LEGACY_WINDOW_MANAGER_LOG:" >&2
   cat /tmp/openbox.log >&2 || true
+  echo "LEGACY_PROCESS_WAIT_CHANNELS:" >&2
+  for task in /proc/"$app"/task/*/wchan; do
+    test -r "$task" && { printf '%s: ' "$task" >&2; cat "$task" >&2; echo >&2; }
+  done
   exit 23
 fi
 echo "LEGACY_SHOWFOTO_WINDOW_ID=$win"

@@ -43,12 +43,19 @@ OUT=/tmp/digikam-multi-output
 mkdir -p "$COLLECTION/Album One" "$COLLECTION/Album Two" "$DBDIR"
 rm -rf "$OUT"
 python3 - <<'PY'
-import base64
+import struct
+import zlib
 from pathlib import Path
-png=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=")
+def chunk(kind, body):
+    return struct.pack("!I",len(body))+kind+body+struct.pack("!I",zlib.crc32(kind+body)&0xffffffff)
+png=(b"\\x89PNG\\r\\n\\x1a\\n"
+     +chunk(b"IHDR",struct.pack("!2I5B",8,8,8,2,0,0,0))
+     +chunk(b"IDAT",zlib.compress(b"".join(b"\\x00"+b"\\xff\\x80\\x20"*8 for _ in range(8))))
+     +chunk(b"IEND",b""))
 root=Path("/tmp/digikam-collection")
 for rel in ("Album One/alpha.png","Album One/beta space.png","Album Two/gamma.png","Album Two/unicodé-δ.png"):
     (root/rel).write_bytes(png)
+    assert (root/rel).stat().st_size == len(png)
 PY
 
 cat >"$XDG_CONFIG_HOME/digikamrc" <<EOF

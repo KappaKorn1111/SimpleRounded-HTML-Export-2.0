@@ -169,7 +169,14 @@ GUI
   set -e
   kill "$xvfb" 2>/dev/null || true
   wait "$xvfb" 2>/dev/null || true
-  test "$rc" -eq 0
+  if test "$rc" -ne 0; then
+    echo "LEGACY_GUI_AUTOMATION_FAILED: mode=$mode rc=$rc" >&2
+    echo "--- showfoto log ---" >&2
+    cat /tmp/showfoto.log >&2 || true
+    echo "--- xvfb log ---" >&2
+    cat /tmp/xvfb.log >&2 || true
+    exit "$rc"
+  fi
 
   python3 - "$mode" "$dest" <<'PY'
 import json,sys

@@ -1,48 +1,105 @@
-# Compatibility assessment
+# Phase 3 compatibility assessment
 
-## Verified standalone compatibility
+## Product identity
 
-The original, unmodified stylesheet executes under:
-- Ubuntu 24.04 GitHub Actions runner
-- xsltproc
-- libxml 2.9.14
-- libxslt 1.1.39
-- libexslt 0.8.21
+The primary product is the SimpleRounded HTML Gallery theme.
 
-XML/XSLT parsing passed, and an independent exsl:document capability probe generated a secondary file. Fifty of fifty transformations completed across ten synthetic fixture scenarios with five repeats each.
+- `SimpleRounded/template.xsl`: immutable historical baseline.
+- `SimpleRounded/template-hardened.xsl`: Phase 3 candidate.
+- Hardened standalone Python/Linux export tooling is supplementary and does not replace the historical host interface.
 
-## Regression result
+The current baseline blob for `template.xsl` remains `af9d2cb50aa9b9f0d77a297934cbd059d0c81d2a`.
 
-Forty-five of fifty generated-output assertion runs passed (90%). The five remaining failures are the exact empty-gallery dangling CollectionsPage2.html reference, documented and classified as XFAIL. Zero unexpected fixture assertion failures were recorded. The XFAILs remain present in the JSON report and are not counted as passes. Any different assertion failure remains a hard CI failure.
+## XSLT / EXSLT contract
 
-The expected failure is original baseline behavior and is not caused by a stylesheet change or test harness alteration.
+The candidate remains XSLT 1.0 and retains `exsl:document` secondary-page generation. The CI toolchain independently verifies EXSLT support before regression execution.
 
-## KIPI/digiKam integration
+Historical parameter identifiers remain:
 
-The real digiKam/KIPI exporter was not available in the validation environment. The XML fixtures are synthetic but shaped after the historical upstream gh-pages/gallery.xml. Parameters are passed directly to xsltproc. This is not a real host integration test.
+- `titlebar`
+- `thumbnailsPerPage`
+- `homepage`
+- `homepageUrl`
+- `background`
+- `content-bgc`
+- `listBackground`
+- `navigationColor`
+- `thumbBorderColor`
+- `i18nCollectionList`
+- `i18nNext`
+- `i18nPrevious`
+- `i18nOriginalImage`
 
-The official digiKam release history indicates KIPI was dropped from digiKam 6.0 and digiKam 5.9.0 was the last KIPI-capable release. The compatibility host target therefore needs to be a legacy digiKam/KIPI environment rather than a current digiKam release.
+The hardened runtime validates these values but does not introduce replacement parameter names.
 
-Unverified:
-- Theme discovery and install path in the real plugin.
-- Actual plugin UI metadata and preview loading.
-- Actual exporter parameter/localization injection.
-- XML fidelity from a real host export.
-- Host-created output directories, media copying and EXSLT behavior.
-- End-to-end gallery generation from the KIPI export dialog.
+## Original regression contract
 
-See KIPI_INTEGRATION_STATUS.md. No end-to-end KIPI compatibility claim is made.
+The ten synthetic compatibility scenarios remain:
 
-## Security and accessibility boundary
+1. empty gallery;
+2. single image;
+3. multiple images;
+4. multiple collections;
+5. large pagination;
+6. Unicode filenames;
+7. special metadata;
+8. missing metadata;
+9. missing media;
+10. relative media paths.
 
-Security tests reproduce local external entity expansion, network entity retrieval without network restrictions, EXSLT relative/absolute destination control, existing-file overwrite and unvalidated URL schemes. The tests also show --nonet blocks a loopback network entity request but does not block local file entity reads. These are open baseline findings, not fixes.
+The original empty-gallery behavior remains a documented expected failure: it emits a dangling `CollectionsPage2.html` reference and lacks a useful empty state. That original defect is preserved as evidence, not counted as an unexpected Phase 3 regression.
 
-The browser audit records missing lang, unnamed thumbnail links, contrast failures and narrow viewport detail-page overflow. Keyboard tab/reverse navigation and Enter activation passed in the final captured browser run. Human screen-reader testing and cross-browser testing remain unexecuted.
+## Hardened production compatibility
 
-## CI decision
+The production pipeline additionally verifies:
 
-Run 48111184110 (commit ca27ab4...) completed all currently configured steps successfully. The baseline report says PASS_WITH_KNOWN_DEFECT; it contains five XFAILs and no unexpected assertion failures. Successful workflow execution means the test harness ran and classified the documented baseline defect. It does not mean the original gallery passes every functional/a11y/security requirement.
+- nested media paths;
+- Unicode names;
+- spaces and supported special characters;
+- full/thumbnail/original media copying;
+- manifest integrity;
+- generated-reference resolution;
+- normalized file/directory collision handling;
+- persistent durable publication.
 
-## Decision
+The production pipeline refuses to publish structurally incomplete output.
 
-Standalone XSLT 1.0/EXSLT execution is verified for the tested toolchain. Real KIPI host compatibility remains environment-blocked. The original compatibility-critical source remains unchanged.
+## Historical digiKam/KIPI target
+
+The mandatory legacy target is openSUSE Leap 15.0 with the 5.9.0 package family:
+
+- digiKam 5.9.0;
+- Showfoto 5.9.0;
+- matching KIPI/KIPI plugins;
+- Qt/KDE Frameworks provided by the distribution;
+- the distribution libxml2/libxslt/EXSLT stack.
+
+The archived package set contains the historical SimpleRounded theme and links digiKam to `libKF5Kipi`, `libxml2`, `libxslt` and `libexslt`.
+
+digiKam 5.9's HTML Gallery implementation is host code: it discovers themes below the digiKam data location, parses the desktop metadata/parameter contract, generates gallery XML and invokes libxslt with EXSLT. The standalone Python worker is not part of that host.
+
+## Legacy integration acceptance
+
+Package inventory and `digikam --version` are necessary but not sufficient.
+
+A passing mandatory integration run must demonstrate the actual historical HTML Gallery engine with the repository theme and verify:
+
+- theme discovery and metadata;
+- parameter recognition/injection;
+- host-created gallery input;
+- XSLT and EXSLT execution;
+- index/collection/image pages;
+- thumbnail and media references;
+- pagination;
+- Unicode metadata;
+- original and hardened stylesheet behavior under the same historical interface.
+
+The full digiKam album workflow is required for multi-collection evidence; a shared Showfoto HTML Gallery run can validate the shared theme engine but does not by itself prove digiKam multi-album behavior.
+
+## Current limitation
+
+No compatibility waiver exists. Until the mandatory legacy integration lane produces its required host artifacts, full legacy compatibility remains BLOCKED even when standalone regression and browser tests pass.
+
+## Browser compatibility
+
+The hardened production browser lane uses the durably published gallery, not a manually prepared original-engine substitute. Current executed evidence covers nested and Unicode paths, CSS/JavaScript, image resources and navigation in Chromium. Accessibility findings remain future-phase work and are not represented as WCAG compliance.

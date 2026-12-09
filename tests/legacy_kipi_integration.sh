@@ -15,10 +15,13 @@ zypper --non-interactive refresh
 zypper --non-interactive --no-gpg-checks install --no-recommends \
   digikam showfoto kipi-plugins libxml2 libxslt1 xorg-x11-server dbus-1-x11 \
   python3 xdotool >/tmp/legacy-install.log 2>&1 || { cat /tmp/legacy-install.log; exit 1; }
-command -v showfoto >/dev/null
-command -v digikam >/dev/null
-command -v Xvfb >/dev/null
-command -v xdotool >/dev/null
+for cmd in showfoto digikam Xvfb xdotool python3; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "LEGACY_DEPENDENCY_MISSING: $cmd" >&2
+    rpm -qa | grep -Ei 'digikam|showfoto|kipi|xorg|xvfb|xdotool|python3' | sort >&2 || true
+    exit 1
+  fi
+done
 
 export XDG_DATA_HOME=/tmp/legacy-xdg-data
 export XDG_CONFIG_HOME=/tmp/legacy-xdg-config

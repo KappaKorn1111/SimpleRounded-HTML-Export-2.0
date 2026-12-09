@@ -122,7 +122,8 @@ run_showfoto_gallery() {
 
   set +e
   dbus-run-session -- bash -s <<'GUI'
-set -euo pipefail
+set -eEuo pipefail
+trap 'rc=$?; echo "LEGACY_GUI_STEP_FAILED: rc=$rc command=$BASH_COMMAND" >&2; echo "LEGACY_VISIBLE_WINDOWS:" >&2; xdotool search --onlyvisible --name ".*" getwindowname >&2 || true; exit "$rc"' ERR
 showfoto \
   /tmp/legacy-input/alpha.png \
   "/tmp/legacy-input/beta space.png" \
@@ -141,7 +142,13 @@ for i in $(seq 1 80); do
   test -n "$win" && break
   sleep 0.5
 done
-test -n "$win"
+if test -z "$win"; then
+  echo "LEGACY_SHOWFOTO_WINDOW_NOT_FOUND" >&2
+  xdotool search --onlyvisible --name '.*' getwindowname >&2 || true
+  cat /tmp/showfoto.log >&2 || true
+  exit 23
+fi
+echo "LEGACY_SHOWFOTO_WINDOW_ID=$win"
 xdotool windowactivate --sync "$win"
 # Dismiss optional nonfatal splash/repository dialogs, then invoke the 5.9 shortcut.
 xdotool key Escape || true
@@ -160,6 +167,7 @@ if test -z "$wiz"; then
   cat /tmp/showfoto.log >&2 || true
   exit 22
 fi
+echo "LEGACY_WIZARD_WINDOW_ID=$wiz"
 xdotool windowactivate --sync "$wiz"
 
 # Intro -> Selection -> Theme -> Parameters -> Image Settings -> Output -> Final.

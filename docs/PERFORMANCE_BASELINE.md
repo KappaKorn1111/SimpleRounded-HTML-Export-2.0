@@ -1,63 +1,60 @@
-# Original performance baseline
+# Phase 3 paired performance baseline
 
-**Source:** original, unmodified SimpleRounded/template.xsl.  
-**Runner:** GitHub Actions ubuntu-24.04.  
-**Processor:** xsltproc, libxml 2.9.14, libxslt 1.1.39, libexslt 0.8.21.  
-**Method:** five transformations for each of ten synthetic scenarios (50 total). Python perf_counter records wall time; GNU /usr/bin/time records peak RSS in KiB. Per-run output file/byte counts and PASS/XFAIL status are retained in baseline-report.json.
+Phase 3 compares three modes in one GitHub Actions Ubuntu 24.04 job using the same generated XML/media inputs and processor installation:
 
-## Latest completed raw-sample benchmark
+- **A — original**: `SimpleRounded/template.xsl` with `xsltproc --nonet`.
+- **B — hardened theme**: `SimpleRounded/template-hardened.xsl` with the same `xsltproc --nonet` invocation.
+- **C — secured durable export**: bounded worker, tmpfs quota, trusted media copy, manifest validation and fsynced persistent publication.
 
-Run 48116763184 (run number 151), artifact ID 16191928274:
+The benchmark uses 1, 76, 1,000 and 5,000-image workloads. Wall time is measured with `time.perf_counter()`; GNU `/usr/bin/time` is retained for peak RSS. Small/normal workloads use five repetitions; 1,000/5,000 use three.
 
-| Metric | Result |
-|---|---:|
-| Transformation invocations | 50 / 50 |
-| Transformation execution success | 100% |
-| Pooled median wall time | 0.004965 s (4.965 ms) |
-| Pooled median peak RSS | 7,618 KiB |
-| Output assertion passes | 45 / 50 |
-| Output assertion success rate | 90% |
-| Expected failures | 5 — empty-gallery dangling CollectionsPage2.html |
-| Unexpected assertion failures | 0 |
-| Per-run PASS/XFAIL status | Retained for all 50 invocations |
-| Generated XHTML/CSS parser errors | 0 in tested outputs |
+## Current executed evidence
 
-The suite status is PASS_WITH_KNOWN_DEFECT. Transformation execution and output correctness are separate metrics. The five expected failures are retained in the failure lists and are not counted as passes.
+GitHub Actions run 240 (`1e0297b8740968044eb61feed73ae24636676df2`) completed the benchmark with 100% execution and functional success for A, B and C at every workload.
 
-## Per-fixture medians
+For the 5,000-image workload:
 
-Five repetitions per fixture on the same run:
+| Mode | Median wall time | Median peak RSS | Generated files | Output bytes |
+|---|---:|---:|---:|---:|
+| A original | 4.7093 s | 120,844 KiB | 5,337 | 16,468,439 |
+| B hardened | 4.7401 s | 121,044 KiB | 5,337 | 17,183,195 |
+| C secured durable | 23.4542 s | 141,368 KiB | 15,338 | 22,189,761 |
 
-| Fixture | Median time (ms) | Median peak RSS (KiB) | Files | HTML files | HTML bytes |
-|---|---:|---:|---:|---:|---:|
-| Empty gallery | 4.955 | 7,584 | 4 | 1 | 1,888 |
-| Single image | 4.644 | 7,576 | 7 | 2 | 3,846 |
-| Multiple images (4) | 5.603 | 7,624 | 16 | 5 | 10,293 |
-| Multiple collections (2) | 6.181 | 7,724 | 21 | 8 | 16,331 |
-| Large pagination (76) | 17.906 | 8,180 | 237 | 82 | 175,686 |
-| Unicode filenames | 4.791 | 7,620 | 7 | 2 | 3,870 |
-| Special metadata | 4.882 | 7,632 | 7 | 2 | 3,927 |
-| Missing metadata | 4.840 | 7,576 | 7 | 2 | 3,863 |
-| Missing media | 4.913 | 7,580 | 5 | 2 | 3,906 |
-| Relative ./ media paths | 5.142 | 7,616 | 10 | 3 | 6,046 |
+The aggregate median ratios across all four workloads in that run were:
 
-Generated static assets measured approximately 1,490–1,493 bytes for layout.css and 9,179 bytes for niftycube.js. Raw per-run samples and file manifests are in the artifact.
+- original/hardened transformation time: **1.0231x**;
+- original/hardened peak RSS: **0.9996x**;
+- original/hardened HTML/CSS bytes: **0.9519x**;
+- hardened/original functional reliability: **1.0x**;
+- secured durable runtime / hardened transformation wall time: **18.14x**.
 
-## Bounded security/stress tests
+The end-to-end secure runtime is intentionally not interpreted as a transformation optimization: it includes process isolation, media I/O, hashing, quota enforcement, fsync and durable publication.
 
-The controlled security suite separately generated 1,000-image and 5,000-image synthetic galleries under 60-second CPU, 512 MiB address-space, 64 MiB per-file and 120-second wall-clock limits.
+## Browser performance component
 
-| Input | Wall time | Peak RSS | HTML files | HTML bytes | Result |
-|---:|---:|---:|---:|---:|---|
-| 1,000 images | 0.38740 s | 12,656 KiB | 1,014 | 2,207,041 | Success within limits |
-| 5,000 images | 7.07622 s | 34,056 KiB | 5,067 | 11,209,727 | Success within limits |
+The same run used Chromium 159.0.8154.6 and 12 alternating repetitions over five equivalent pages.
 
-These bounded synthetic probes do not prove resistance to arbitrary resource-exhaustion inputs.
+- Original median load + one animation frame: **24.772 ms**.
+- Hardened median: **25.224 ms**.
+- Original/hardened ratio: **0.9821x**.
 
-## Interpretation and constraints
+## 58% project objective
 
-- 50/50 successful transformations do not imply 50/50 correct outputs: only 45/50 output assertion groups passed.
-- Hosted-runner scheduling and memory accounting vary. The values are a reproducible sample, not universal latency guarantees.
-- Inputs are synthetic, not actual digiKam/KIPI exporter outputs.
-- No browser-rendering timing baseline or real-host performance measurement was made.
-- No 58% improvement has been measured. The objective and comparison methodology are defined in IMPROVEMENT_METRICS.md.
+The predeclared weighted engineering score uses:
+
+- transformation time 25%;
+- peak memory 20%;
+- HTML/CSS bytes 15%;
+- browser rendering 20%;
+- reliability 20%.
+
+Run 240 produced a weighted engineering score of **0.9949x** against the **1.58x** objective. Therefore the 58% objective is **NOT ACHIEVED**.
+
+Phase 3 does not reinterpret this result. The target is tracked as an engineering objective; regression-suite reliability remains the independent release condition described by the project metric policy.
+
+## Measurement limitations
+
+- Hosted-runner hardware is shared infrastructure; results are suitable for paired within-job comparison, not absolute workstation predictions.
+- `RLIMIT_AS=512 MiB` is an enforced virtual-address-space limit for the secured worker, not a measured VAS peak.
+- Peak RSS is measured at process-command level by GNU time.
+- The final Phase 3 candidate must rerun the benchmark; this document must be reconciled if final measurements materially differ.

@@ -143,7 +143,7 @@ import -window root /artifacts/legacy-digikam-multialbum-scanned.png >/dev/null 
 
 xdotool windowactivate --sync "$WIN"
 xdotool key Escape >/dev/null 2>&1 || true
-xdotool key --window "$WIN" alt+shift+h
+xdotool key --window "$WIN" ctrl+alt+shift+h
 
 WIZ=""
 for i in $(seq 1 80); do
@@ -151,7 +151,12 @@ for i in $(seq 1 80); do
   test -n "$WIZ" && break
   sleep 0.5
 done
-test -n "$WIZ"
+if test -z "$WIZ"; then
+  echo "LEGACY_WIZARD_NOT_FOUND: digiKam HTML Gallery command did not open wizard" >&2
+  xdotool search --onlyvisible --name '.*' getwindowname >&2 || true
+  cat /tmp/digikam-main.log >&2 || true
+  exit 22
+fi
 xdotool windowactivate --sync "$WIZ"
 import -window root /artifacts/legacy-digikam-multialbum-intro.png >/dev/null 2>&1 || true
 

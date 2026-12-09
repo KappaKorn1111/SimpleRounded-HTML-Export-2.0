@@ -1,100 +1,108 @@
-# Security audit — immutable original baseline
+# Phase 3 security audit
 
-**Assessment type:** controlled baseline security verification; no application/XSLT remediation applied.  
-**Source:** original SimpleRounded/template.xsl, byte-identical to upstream master.  
-**Test harness:** tests/security_audit.py.  
-**Environment:** GitHub Actions Ubuntu 24.04; temporary disposable directories; synthetic XML/metadata; loopback-only HTTP server.
+## Scope
 
-## Confirmed findings
+This final-phase audit separates three execution modes:
 
-| ID | Finding | Reproduced | Severity | Evidence | Mitigation verified | Remediation phase |
-|---|---|---|---|---|---|---|
-| SEC-01 | Local external general entity (XXE) expansion | Yes | High | Local file canary content appears in generated HTML | Neither --nonet nor --novalid blocked the tested local general entity | 8 |
-| SEC-02 | External parameter entity / external DTD loaded from local file | Yes | High | Nested disposable DTD and parameter entity declaration expand into generated collection name | --novalid blocked this tested external parameter-entity case; --nonet alone did not | 8 |
-| SEC-03 | External network entity retrieval | Yes | High | Local HTTP canary received one request and marker expanded when network access was allowed | --nonet caused zero loopback requests and transform failed closed | 8 |
-| SEC-04 | Relative EXSLT output path traversal | Yes | High | collection fileName ../outside writes an image page outside the intended gallery root, but inside test TemporaryDirectory | No canonical output-root restriction in original XSLT | 8 |
-| SEC-05 | Absolute EXSLT output destination | Yes | High | XML-controlled absolute collection fileName wrote into a different absolute destination inside test TemporaryDirectory | No destination allowlist in original XSLT | 8 |
-| SEC-06 | Existing generated output overwrite | Yes | Medium | Transformation replaced a disposable pre-existing SimpleRounded/layout.css sentinel | No collision policy in original XSLT | 8 |
-| SEC-07 | Unsafe homepage URL schemes emitted | Yes | High | javascript:, data:, file:, malformed, whitespace-prefixed, mixed-case and percent-encoded cases were supplied; URL values are emitted without policy validation | No URL allowlist or canonicalization in original XSLT | 8 |
-| SEC-08 | Image filename path traversal through full/@fileName | Yes | High | XML-controlled image filename caused an EXSLT output page to be written outside the gallery output root; an untrusted thumbnail reference was also emitted | No filename canonicalization or output-root check in original XSLT | 8 |
+1. the immutable original SimpleRounded theme baseline;
+2. the optional hardened standalone Linux export runtime;
+3. the historical digiKam 5.9/KIPI/HTML Gallery host.
 
-The exact inputs, test return codes, stderr, URLs, canary observations, destinations and per-case outcomes are recorded in security-report.json. Writes were confined to temporary test roots; no real user files, credentials or system secrets were read.
+The original baseline remains intentionally vulnerable and unchanged so compatibility and remediation evidence remain reproducible.
 
-## Additional security checks
+## Original baseline
 
-| Check | Result | Evidence / boundary |
-|---|---|---|
-| External general entities | Confirmed; local entity content expanded | local disposable file canary |
-| External parameter entities | Confirmed; local external DTD/parameter entity loaded | disposable DTD/entity files |
-| External network access | Confirmed without network restriction | loopback HTTP only; no public service contacted |
-| --nonet mitigation | Verified for network retrieval only | zero loopback requests with --nonet |
-| --novalid mitigation | Partial | blocks the tested external parameter DTD load; does not block the tested local general entity expansion |
-| Relative output path traversal | Confirmed | ../ fileName wrote outside requested gallery root |
-| Absolute output path | Confirmed | XML-derived absolute destination accepted |
-| Existing output overwrite | Confirmed | disposable CSS sentinel replaced |
-| EXSLT secondary-write restriction (--nowrite) | Verified but incompatible as a general fix | The processor denied both the image-page output and the required generated layout.css; transformation exited 11 and did not create root output |
-| Overwrite protection (--nowrite) | Verified but incompatible as a general fix | A disposable existing CSS sentinel remained unchanged, but the transformation failed because all EXSLT writes were denied |
-| Image full/@fileName path traversal | Confirmed | XML value wrote outside the gallery root within the disposable temp root and emitted an untrusted thumbnail reference |
-| Read-only output permissions | Write blocked | xsltproc emitted I/O error when output directories were chmod 0555; runner privilege caveat applies |
-| URL policy | Missing | values emitted without scheme allowlist; see URL-case array in JSON |
-| HTML/JavaScript metadata injection | Escaped in all three tested text contexts | image description, collection name and titlebar parameter; no payload appeared in executable script and no injected onerror attribute was observed; template inline JS is static |
-| Bounded resource stress | Completed | 1k and 5k image input under CPU, address-space, output-file-size and wall-clock limits |
-| Browser/test-tool SCA | npm audit clean for pinned test packages in the initial CI lane | npm reported 0 vulnerabilities in the Playwright/axe test dependency graph |
-| Repository dependency scan | Completed | Trivy v0.77.0 filesystem report has no Results entries; no application dependency manifest was found |
-| Runner OS package scan | Completed | Trivy v0.77.0 rootfs report for Ubuntu 24.04 inventoried 1,227 packages and reported 25,192 package-level vulnerability matches: 397 Critical, 4,916 High, 8,943 Medium and 10,936 Low. These are OS-runner inventory findings, not application vulnerability counts. Many results are repeated across related kernel package variants. |
-| Browser test dependency scan | Completed | npm audit reported 0 vulnerabilities across the pinned Playwright/axe test dependency graph (3 total audited dependency entries in the npm summary) |
+The original executable baseline continues to reproduce the historical behavior, including the documented empty-gallery defect and the original security probes. Phase 3 does not rewrite `SimpleRounded/template.xsl`.
 
-## Parser configuration and tested mitigation boundaries
+Original findings:
+- SEC-01 external entity expansion;
+- SEC-02 external DTD processing;
+- SEC-03 external network-resource access;
+- SEC-04 relative EXSLT output traversal;
+- SEC-05 absolute output destinations;
+- SEC-06 overwrite of existing output;
+- SEC-07 unsafe homepage URL schemes;
+- SEC-08 image filename traversal.
 
-The baseline CLI uses xsltproc --nonet. This blocks network retrieval in the loopback test but does not block local file entities. The separate --novalid invocation prevented the tested external parameter entity/DTD load, but the local general entity canary still reached generated output under --novalid. Neither switch constitutes a comprehensive safe XML parser boundary.
+## Hardened standalone runtime
 
-A later host/transformer integration should:
-- explicitly disable external general entities, external parameter entities and external DTD loading before untrusted XML is parsed;
-- disable XInclude unless a specific trusted requirement is approved;
-- deny network access and constrain filesystem reads to a dedicated input root;
-- restrict EXSLT writes to a canonical output root using an XSLT security preference or equivalent write allowlist;
-- reject absolute paths, parent traversal, separators and unsafe collection filenames before transformation;
-- define a collision policy and refuse unexpected output overwrite;
-- permit only relative local gallery links and explicitly approved http/https homepage links; reject javascript:, data:, file:, malformed schemes, control characters and whitespace ambiguity;
-- bound XML bytes, image count, output count/bytes, recursion, CPU and wall time.
+The current standalone boundary combines:
 
-## Severity and remediation
+- lxml parser policy: `resolve_entities=False`, `load_dtd=False`, `no_network=True`, `huge_tree=False`, fail-fast parsing and a deny resolver;
+- rejection of DOCTYPE input;
+- libxslt access control denying file/network reads and network writes;
+- Landlock write confinement;
+- libseccomp denial of sockets and unnecessary child-process creation;
+- CPU, address-space, file-size and wall-clock limits;
+- a dedicated 128 MiB / 20,000-inode tmpfs generation filesystem;
+- trusted-root media copying using no-follow directory-relative opens;
+- normalized collision detection and local-reference validation;
+- a SHA-256/size output manifest;
+- durable manifest-only transfer to private persistent staging;
+- final `renameat2(RENAME_NOREPLACE)` publication and fsync handling.
 
-SEC-01 through SEC-05, SEC-07 and SEC-08 are High baseline findings; SEC-06 is Medium. None is fixed by this audit. The network-only mitigation and external-parameter-entity test do not make the complete processing path safe.
+The security test suite requires exact structured rejection codes. Generic worker failure is not treated as a successful malicious-input rejection.
 
-The tests additionally exercised libxslt's --nowrite security restriction. It blocks EXSLT secondary writes and preserves an existing CSS sentinel, but it also denies the stylesheet's required layout.css and image-page outputs (exit code 11). This option is therefore a deny-all-write control, not a compatible fix for a gallery transformation that must create multiple output documents. A suitable later mitigation must narrowly constrain EXSLT writes to a canonical destination root while permitting the required output set.
+## Processor and platform inventory
 
-Application remediation is assigned to Phase 8 — Security and reliability, with parser/transform boundary work in Phase 3. No modification was made to the original XSLT, desktop metadata, theme CSS/JS or license to conceal the findings.
+The executed Phase 3 processor report records the actual runner and linked libraries. Run 240 reported:
 
-## Environmental limitations
+- Ubuntu 24.04.5 LTS;
+- Linux kernel 7.0.0-1020-azure;
+- x86_64;
+- Python 3.12.3;
+- lxml 5.2.1;
+- libxml2 runtime/compiled 2.9.14;
+- libxslt runtime/compiled 1.1.39;
+- libseccomp runtime 2.5.5;
+- Landlock ABI 8.
 
-- External network retrieval used a local loopback HTTP server only; no public internet host was contacted.
-- A separate non-root container/filesystem namespace sandbox was not established; filesystem writes were scoped to temporary roots, and chmod read-only behavior was tested under the hosted runner identity.
-- Resource stress covered synthetic 1k/5k cases, not exhaustive fuzzing or arbitrary malicious resource exhaustion.
-- The legacy application has no package manifest. npm audit covers only pinned test/browser packages. Trivy filesystem/rootfs reports are collected by the current CI revision; their actual findings must be read from the successful current-run artifacts, not assumed clean.
-- No security remediation or production-host isolation claim is made.
+The package-level scanner output is deduplicated by CVE for the runtime-relevant package set. Raw Trivy rows are not classified as application vulnerabilities by themselves.
 
-## Evidence
+Current runtime-relevant Trivy results contain no HIGH or CRITICAL finding for Python, python3-lxml, libxml2, libxslt or libseccomp. Medium/Low libxml2/libxslt findings are reconciled against Ubuntu vendor status and feature reachability by `tests/processor_security_report.py`.
 
-### Trivy package detail — Ubuntu runner (run 48116763184, Trivy v0.77.0)
+The parser-policy report independently verifies DTD rejection, default parser depth protection, `huge_tree=False`, no XInclude invocation and no caller-supplied resolver interface.
 
-The rootfs report identified toolchain package matches that are relevant to the validation environment:
+## Current CVE disposition principles
 
-| Package | Installed version | Trivy matches | Severity breakdown |
-|---|---|---:|---|
-| libxml2 | 2.9.14+dfsg-1.3ubuntu3.10 | 8 | 8 Medium |
-| libxml2-utils | 2.9.14+dfsg-1.3ubuntu3.10 | 8 | 8 Medium |
-| libxslt1.1 | 1.1.39-0exp1ubuntu0.24.04.3 | 3 | 2 Medium, 1 Low |
-| xsltproc | 1.1.39-0exp1ubuntu0.24.04.3 | 3 | 2 Medium, 1 Low |
+Allowed dispositions are `AFFECTED`, `NOT_AFFECTED`, `VENDOR_PATCHED`, `NOT_REACHABLE`, `REQUIRES_UPDATE`, and `UNKNOWN`.
 
-The libxml2 findings reported by the scanner were CVE-2026-137067, CVE-2026-137068, CVE-2026-137069, CVE-2026-137072, CVE-2026-137073, CVE-2026-137074, CVE-2026-137075 and CVE-2026-137082. The libxslt findings were CVE-2025-10911, CVE-2025-7425 and CVE-2025-11731. The Trivy report did not provide a FixedVersion for these package matches.
+Examples recorded by the final collector:
+- libxml2 issues whose published affected ranges begin after 2.9.14 are `NOT_AFFECTED`;
+- xmlTextReader/SAX-context-reuse defects are `NOT_REACHABLE` from the fresh lxml `fromstring` parsing path;
+- libxslt defects requiring untrusted stylesheets, `xsl:key/key()`, or EXSLT `func:result` are `NOT_REACHABLE` because the installed SimpleRounded stylesheet is trusted and does not use those features.
 
-Ubuntu's CVE tracker corroborates that libxslt on Ubuntu 24.04 LTS was listed as Vulnerable for CVE-2025-10911 and CVE-2025-7425 (both updated 22 October 2026); the CVE-2025-11731 page showed 24.04 as Needs evaluation. References: https://ubuntu.com/security/CVE-2025-10911, https://ubuntu.com/security/CVE-2025-7425, https://ubuntu.com/security/cves?package=libxslt. Therefore the installed libxslt package is an actual CI toolchain risk for at least the two tracker-confirmed items, while the libxml2 CVE matches and CVE-2025-11731 should be checked against the corresponding Ubuntu release-specific status/OVAL and package changelog before classifying as exploitable or patched. The findings remain open and are not silently cleared or claimed fixed.
+The CI gate fails only for a relevant unresolved HIGH/CRITICAL processor finding. This does not suppress lower-severity findings; they remain recorded in the evidence artifact.
 
-The full runner report has 3,292 distinct CVE IDs across 25,192 package-level matches. Linux kernel/azure package variants account for a large share of repeated rows. The runner is an ephemeral CI environment, not the packaged application or a supported production runtime; the findings still matter to CI provenance and must be revisited when the runner image changes.
+## Browser integrity
 
-The filesystem scan contained no result entries because the repository has no app dependency manifest or vendored package target recognized by Trivy. The npm audit separately reports zero vulnerabilities for the pinned browser test dependencies. Absence of app dependency targets is not equivalent to evidence that the OS/toolchain is vulnerability-free.
+The browser integrity lane operates on the durably published output from the production hardened pipeline, after bounded-generation teardown.
 
-### Scan evidence
+Executed run 240 used Chromium 159.0.8154.6 and verified:
+- five generated HTML pages;
+- zero missing local references;
+- zero unsafe references;
+- zero image load failures;
+- zero page errors;
+- zero console errors;
+- zero request failures;
+- nested page coverage;
+- Unicode page coverage;
+- original-image link coverage;
+- CSS and JavaScript coverage.
 
-The latest full Revision 2 security run is [48116763184](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48116763184), artifact ID [16191928274](https://github.com/KappaKorn1111/SimpleRounded-HTML-Export-2.0/actions/runs/48116763184/artifacts/16191928274). It includes the additional image filename traversal and --nowrite restriction tests as well as the prior reports. It includes security-report.json, baseline-report.json, accessibility-browser-report.json, browser dependency audit, Trivy filesystem/rootfs reports and screenshots. The raw scan results are the source of truth; this markdown summarizes rather than replaces them.
+Accessibility automation runs against the same durable gallery. Known accessibility issues, including narrow detail-page overflow and legacy semantic/contrast findings, remain Phase 4/5 work. Phase 3 makes no WCAG-conformance claim.
+
+## Historical host boundary
+
+digiKam 5.9.0 links libKF5Kipi, libxml2, libxslt and libexslt and includes the historical SimpleRounded theme/HTML Gallery components in the archived openSUSE Leap 15.0 package set.
+
+The historical application is **not** sandboxed by the standalone worker. Legacy SEC-01 through SEC-08 therefore remain separately tracked. Package/theme discovery is not equivalent to successful host export integration.
+
+The mandatory legacy integration lane must produce host-generated gallery evidence before the legacy boundary can be declared compatible.
+
+## Release assessment
+
+The hardened standalone runtime has no currently demonstrated uncontained HIGH/CRITICAL exposure in its tested threat model.
+
+Phase 3 release status nevertheless depends on the mandatory historical-host compatibility gate and final current CI. A green standalone lane alone cannot close Phase 3.

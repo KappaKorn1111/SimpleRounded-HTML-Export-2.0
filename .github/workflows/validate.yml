@@ -45,6 +45,10 @@ jobs:
       - name: Execute mandatory legacy digiKam 5.9 HTML Gallery integration
         run: bash tests/legacy_kipi_integration.sh
 
+      - name: Exercise digiKam 5.9 multi-album HTML Gallery integration
+        continue-on-error: true
+        run: bash tests/legacy_digikam_multialbum.sh
+
       - name: Validate original baseline, fixtures, and controlled security probes
         run: bash scripts/validate.sh
 

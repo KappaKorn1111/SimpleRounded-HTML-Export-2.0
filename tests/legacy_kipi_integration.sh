@@ -9,13 +9,14 @@ docker run --rm -i --shm-size=256m \
   opensuse/leap:15.0 bash -s <<'INNER'
 set -euo pipefail
 export LANG=C.UTF-8
+export QT_QPA_PLATFORM=xcb
 zypper --non-interactive rr -a >/dev/null 2>&1 || true
 zypper --non-interactive ar -G https://download.opensuse.org/distribution/leap/15.0/repo/oss/ leap15-oss
 zypper --non-interactive refresh
 zypper --non-interactive --no-gpg-checks install --no-recommends \
   digikam showfoto kipi-plugins libxml2 libxslt1 xorg-x11-server dbus-1-x11 \
-  python3 xdotool >/tmp/legacy-install.log 2>&1 || { cat /tmp/legacy-install.log; exit 1; }
-for cmd in showfoto digikam Xvfb xdotool python3; do
+  python3 xdotool openbox >/tmp/legacy-install.log 2>&1 || { cat /tmp/legacy-install.log; exit 1; }
+for cmd in showfoto digikam Xvfb xdotool openbox python3; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
     echo "LEGACY_DEPENDENCY_MISSING: $cmd" >&2
     rpm -qa | grep -Ei 'digikam|showfoto|kipi|xorg|xvfb|xdotool|python3' | sort >&2 || true
@@ -123,6 +124,9 @@ run_showfoto_gallery() {
   set +e
   dbus-run-session -- bash -s <<'GUI'
 set -eEuo pipefail
+openbox --sm-disable >/tmp/openbox.log 2>&1 &
+wm=$!
+sleep 1
 trap 'rc=$?; echo "LEGACY_GUI_STEP_FAILED: rc=$rc command=$BASH_COMMAND" >&2; echo "LEGACY_VISIBLE_WINDOWS:" >&2; xdotool search --onlyvisible --name ".*" getwindowname >&2 || true; exit "$rc"' ERR
 showfoto \
   /tmp/legacy-input/alpha.png \
@@ -131,6 +135,8 @@ showfoto \
   "/tmp/legacy-input/unicodé-δ.png" >/tmp/showfoto.log 2>&1 &
 app=$!
 cleanup() {
+  kill "$wm" 2>/dev/null || true
+  wait "$wm" 2>/dev/null || true
   kill "$app" 2>/dev/null || true
   wait "$app" 2>/dev/null || true
 }
@@ -159,6 +165,8 @@ if test -z "$win"; then
   echo "LEGACY_VISIBLE_X11_WINDOWS:" >&2
   xdotool search --onlyvisible --name '.*' getwindowname >&2 || true
   cat /tmp/showfoto.log >&2 || true
+  echo "LEGACY_WINDOW_MANAGER_LOG:" >&2
+  cat /tmp/openbox.log >&2 || true
   exit 23
 fi
 echo "LEGACY_SHOWFOTO_WINDOW_ID=$win"
